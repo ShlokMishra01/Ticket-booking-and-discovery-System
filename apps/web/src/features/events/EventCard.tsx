@@ -1,5 +1,6 @@
 import { ArrowUpRight, CalendarDays, MapPin, Ticket } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useNow } from "../../hooks/useNow.js";
 import type { EventSummary } from "../../types/event.js";
 
 type EventCardProps = {
@@ -9,8 +10,9 @@ type EventCardProps = {
 };
 
 export function EventCard({ event, onSelect, onBook }: EventCardProps) {
+  const now = useNow();
   const startsAt = new Date(event.startsAt);
-  const hasStarted = startsAt.getTime() <= Date.now();
+  const hasStarted = startsAt.getTime() <= now;
   const soldOut = event.availableSeats <= 0;
 
   return (

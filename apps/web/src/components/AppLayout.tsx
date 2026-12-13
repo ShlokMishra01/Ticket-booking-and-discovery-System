@@ -1,0 +1,48 @@
+import { useState } from "react";
+import { CalendarDays, Compass, Map, Menu, Ticket, UserRound, X } from "lucide-react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useAuth } from "../state/auth-context.js";
+
+export function AppLayout() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { session } = useAuth();
+  const location = useLocation();
+  const navClass = ({ isActive }: { isActive: boolean }) => isActive ? "active" : "";
+
+  return (
+    <div className="app-shell">
+      <header className="site-header">
+        <div className="header-inner">
+          <Link className="brand" to="/" onClick={() => setMenuOpen(false)} aria-label="TICKORA home">
+            <span className="brand-mark"><Ticket size={19} /></span>
+            <span><span className="brand-word">TICKORA</span><span className="brand-caption">Find your next story</span></span>
+          </Link>
+          <button className="mobile-menu" type="button" aria-label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => setMenuOpen(!menuOpen)}>
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <nav className={`primary-nav ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
+            <NavLink to="/" end className={({ isActive }) => isActive && !location.search ? "active" : ""} onClick={() => setMenuOpen(false)}><Compass size={14} /> Discover</NavLink>
+            <NavLink to="/map" className={navClass} onClick={() => setMenuOpen(false)}><Map size={14} /> Explore Map</NavLink>
+            <NavLink to="/?weekend=1" end className={({ isActive }) => isActive && location.search.includes("weekend=1") ? "active" : ""} onClick={() => setMenuOpen(false)}><CalendarDays size={14} /> This Weekend</NavLink>
+            {session && <NavLink to="/my-tickets" className={navClass} onClick={() => setMenuOpen(false)}><Ticket size={14} /> My Tickets</NavLink>}
+            {session && <NavLink to="/profile" className={navClass} onClick={() => setMenuOpen(false)}><UserRound size={14} /> Profile</NavLink>}
+            {session?.user.role === "ADMIN" && <NavLink to="/admin" className={navClass} onClick={() => setMenuOpen(false)}>Admin Studio</NavLink>}
+          </nav>
+          <div className="header-actions">
+            {session ? (
+              <Link className="avatar-button" to="/profile" aria-label="Open profile">{initials(session.user.name)}</Link>
+            ) : (
+              <><Link className="button button-quiet button-compact" to="/login">Sign in</Link><Link className="button button-amber button-compact" to="/register">Create account</Link></>
+            )}
+          </div>
+        </div>
+      </header>
+      <main className="main-content"><Outlet /></main>
+      <footer className="footer">TICKORA · Discover what's happening around you</footer>
+    </div>
+  );
+}
+
+function initials(name: string) {
+  return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
+}

@@ -1,0 +1,7 @@
+import { Router } from "express";
+import { searchAdminEvents } from "../controllers/event-controller.js";
+import { authenticate, requireAdmin } from "../middleware/authenticate.js";
+
+export const adminRoutes = Router();
+adminRoutes.use(authenticate, requireAdmin);
+adminRoutes.get("/events", searchAdminEvents);

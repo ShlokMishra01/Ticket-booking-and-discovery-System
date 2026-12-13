@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum EventStatus {
+  PUBLISHED
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(320)
+  name         String    @db.VarChar(120)
+  passwordHash String    @map("password_hash") @db.VarChar(100)
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  bookings     Booking[]
+
+  @@map("users")
+}
+
+model Event {
+  id               String       @id @default(uuid()) @db.Uuid
+  code             String       @unique @db.VarChar(40)
+  name             String       @db.VarChar(180)
+  description      String       @db.Text
+  category         String       @db.VarChar(60)
+  venueName        String       @map("venue_name") @db.VarChar(180)
+  venueAddress     String       @map("venue_address") @db.VarChar(300)
+  city             String       @db.VarChar(100)
+  country          String       @db.VarChar(100)
+  timezone         String       @db.VarChar(80)
+  latitude         Float        @db.DoublePrecision
+  longitude        Float        @db.DoublePrecision
+  startsAt         DateTime     @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime     @map("ends_at") @db.Timestamptz(3)
+  ticketPrice      Decimal      @map("ticket_price") @db.Decimal(10, 2)
+  totalSeats       Int          @map("total_seats")
+  availableSeats   Int          @map("available_seats")
+  status           EventStatus  @default(PUBLISHED)
+  imageUrl         String?      @map("image_url") @db.VarChar(500)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  bookings         Booking[]
+
+  @@index([city, startsAt])
+  @@index([category, startsAt])
+  @@index([startsAt, ticketPrice])
+  @@map("events")
+}
+
+model Booking {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @map("user_id") @db.Uuid
+  eventId           String        @map("event_id") @db.Uuid
+  tickets           Int
+  unitPriceSnapshot Decimal       @map("unit_price_snapshot") @db.Decimal(10, 2)
+  totalPrice        Decimal       @map("total_price") @db.Decimal(18, 2)
+  bookedAt          DateTime      @default(now()) @map("booked_at") @db.Timestamptz(3)
+  status            BookingStatus @default(CONFIRMED)
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event             Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([userId, bookedAt(sort: Desc)])
+  @@index([eventId, status])
+  @@map("bookings")
+}
