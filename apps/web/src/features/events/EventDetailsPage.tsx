@@ -17,6 +17,7 @@ type WaitlistStatusResponse = {
 export function EventDetailsPage() {
   const { code = "" } = useParams();
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const now = useNow();
   const { session } = useAuth();
   const queryClient = useQueryClient();
@@ -66,7 +67,9 @@ export function EventDetailsPage() {
     <div className="detail-page">
       <div className="breadcrumb"><Link to="/">Discover</Link><span>/</span><span>{event.name}</span></div>
       <section className="detail-hero" aria-label={`${event.name} event image`}>
-        {event.imageUrl && <img src={event.imageUrl} alt="" />}
+        {event.imageUrl && !imgFailed && (
+          <img src={event.imageUrl} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} />
+        )}
         <div className="detail-hero-copy">
           {event.isDemo && <span className="demo-pill detail-demo-pill">FICTIONAL DEMO EVENT</span>}
           {isExternal && (

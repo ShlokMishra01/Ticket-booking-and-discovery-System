@@ -1,37 +1,42 @@
-import { ArrowUpRight, CalendarDays, ExternalLink, MapPin, Ticket } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, CalendarDays, ExternalLink, Grid3X3, MapPin, Ticket } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useNow } from "../../hooks/useNow.js";
 import type { EventSummary } from "../../types/event.js";
 
 type EventCardProps = {
   event: EventSummary;
+  selected?: boolean;
   onSelect: (event: EventSummary) => void;
   onBook: (event: EventSummary) => void;
 };
 
-export function EventCard({ event, onSelect, onBook }: EventCardProps) {
+export function EventCard({ event, selected = false, onSelect, onBook }: EventCardProps) {
+  const [imgFailed, setImgFailed] = useState(false);
   const now = useNow();
   const startsAt = new Date(event.startsAt);
   const hasStarted = startsAt.getTime() <= now;
   const isExternal = event.sourceType === "EXTERNAL";
   const soldOut = !isExternal && event.availableSeats <= 0;
+  const hasSeatMap = !isExternal && Boolean(event.venueLayoutType && event.venueLayoutType !== "GENERAL_ADMISSION");
 
   return (
-    <article className="event-card group">
+    <article className={`event-card group ${selected ? "is-selected" : ""}`}>
       <button
         className="event-art"
         type="button"
         onClick={() => onSelect(event)}
         aria-label={`Show ${event.name} on map`}
       >
-        {event.imageUrl ? (
-          <img src={event.imageUrl} alt="" loading="lazy" />
+        {event.imageUrl && !imgFailed ? (
+          <img src={event.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} />
         ) : (
           <span className={`art-wash art-${slug(event.category)}`} aria-hidden="true" />
         )}
         <span className="category-pill">{event.category}</span>
         {event.isDemo && <span className="demo-pill">DEMO</span>}
-        {isExternal && <span className="demo-pill">EXTERNAL</span>}
+        {isExternal && <span className="source-pill">REAL EVENT</span>}
+        {hasSeatMap && <span className="seatmap-pill"><Grid3X3 size={10} /> SEAT MAP</span>}
         <span className="art-location"><MapPin size={13} /> {event.city}</span>
       </button>
       <div className="event-card-body">
@@ -67,7 +72,7 @@ export function EventCard({ event, onSelect, onBook }: EventCardProps) {
               onClick={() => onBook(event)}
               aria-label={soldOut ? "Sold out" : hasStarted ? "Event started" : `Book ${event.name}`}
             >
-              <Ticket size={14} /> {soldOut ? "Sold out" : hasStarted ? "Started" : "Book"}
+              <Ticket size={14} /> {soldOut ? "Sold out" : hasStarted ? "Started" : hasSeatMap ? "Seats" : "Book"}
             </button>
           )}
         </div>
