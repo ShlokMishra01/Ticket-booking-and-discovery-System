@@ -110,11 +110,17 @@ export class PrismaEventRepository implements EventRepository {
 
   async remove(id: string): Promise<RemoveEventResult> {
     try {
-      await prisma.event.delete({ where: { id } });
-      return "deleted";
+      return await prisma.$transaction(async (tx) => {
+        const [event] = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM events WHERE id = ${id}::uuid FOR UPDATE
+        `;
+        if (!event) return "not-found";
+        if (await tx.booking.count({ where: { eventId: id } })) return "has-bookings";
+        await tx.event.delete({ where: { id } });
+        return "deleted";
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return "not-found";
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") return "has-bookings";
       throw error;
     }
   }

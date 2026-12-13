@@ -15,7 +15,7 @@ TICKORA is a map-first event discovery and ticket booking application. Browse up
 
 ## Local setup
 
-Requirements: Node.js 22 or newer, npm, and Docker Compose (or a PostgreSQL 16 database you can use for development).
+Requirements: Node.js 22 or newer, npm, and PostgreSQL (the schema migration is compatible with the installed PostgreSQL 19 service).
 
 1. Install packages and prepare the environment:
 
@@ -48,7 +48,7 @@ Requirements: Node.js 22 or newer, npm, and Docker Compose (or a PostgreSQL 16 d
    npm run dev:web
    ```
 
-   Open `http://localhost:5173`. Vite proxies `/api` calls to the API on port 4000. The map loads OpenStreetMap tiles from the browser, so map tiles need an internet connection.
+   Open `http://localhost:5180`. Vite proxies `/api` calls to the API on port 4001. The map loads OpenStreetMap tiles from the browser, so map tiles need an internet connection.
 
 ## Useful commands
 
@@ -153,7 +153,7 @@ Search accepts name/query, venue, city, category, date range, minimum/maximum pr
 
 ## Test-driven development and test report
 
-The Git history starts with failing ticket-rule and sold-out-card tests, followed by their passing implementations. The booking transaction integration suite includes 20 competing reservations for five seats, concurrent cancellation, owner enforcement and transaction rollback. Those database cases must be run against PostgreSQL; they have not been executed on this machine because no PostgreSQL server, `psql`, Docker or Podman runtime is available.
+The Git history starts with failing ticket-rule and sold-out-card tests, followed by their passing implementations. The PostgreSQL integration tests have been run successfully against the local `tickora` database. They cover 20 competing reservations for five seats, concurrent cancellation, owner enforcement, rollback, and API lifecycle flows. See [the test report](docs/TEST_REPORT.md) for the browser-runner limitation.
 
 Run `npm test`, `npm run typecheck`, `npm run build:api` and `npm run build:web` for the local checks. The checked-in [test report](docs/TEST_REPORT.md) records the latest actual results and notes database tests that could not run.
 
@@ -170,7 +170,7 @@ Screenshots of the running application belong in `docs/screenshots/`. They shoul
 - [x] Map-first event exploration, map bounds and radius query support
 - [x] Fresh Git repository and AI co-author trailers on AI-assisted commits
 - [x] README setup, API and architecture documentation, and AI usage disclosure
-- [ ] Execute PostgreSQL integration/concurrency tests on a real PostgreSQL service
+- [x] Execute PostgreSQL integration/concurrency tests on a real PostgreSQL service
 - [ ] Capture application screenshots with real database records
 - [ ] Save a complete, unedited export/copy of every AI assessment conversation under `prompts/` (see note below)
 - [ ] Publish a public repository or create a Git bundle for submission
@@ -179,6 +179,6 @@ Screenshots of the running application belong in `docs/screenshots/`. They shoul
 
 I used **OpenAI Codex** to help inspect the assessment, plan the architecture, implement backend and frontend code, draft tests and documentation, debug build/type errors, and review security and database transaction choices. The assistant also helped structure the initial test-first commits; the code and test results in this repository are the actual artifacts, not claimed coverage figures.
 
-AI assistance accelerated scaffolding and helped identify issues during implementation, including dependency advisories and route/build problems. It also required careful human review: I checked generated changes against the assessment, kept the event dataset empty instead of inventing listings, and have not claimed the PostgreSQL concurrency suite passed when a database was unavailable.
+AI assistance accelerated scaffolding and helped identify issues during implementation, including dependency advisories and route/build problems. It also required careful human review: I checked generated changes against the assessment, kept the event dataset empty instead of inventing listings, and ran the PostgreSQL concurrency suite against the local database before recording its passing result.
 
 The assessment requires complete unedited AI conversation exports or copies in `prompts/`. Codex does not expose a conversation export through the tools available in this session, so no partial or reconstructed transcript is included. Add the original export/copy before submitting.
