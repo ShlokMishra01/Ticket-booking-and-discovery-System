@@ -26,11 +26,11 @@ export function AppLayout() {
             <NavLink to="/?weekend=1" end className={({ isActive }) => isActive && location.search.includes("weekend=1") ? "active" : ""} onClick={() => setMenuOpen(false)}><CalendarDays size={14} /> This Weekend</NavLink>
             {session && <NavLink to="/my-tickets" className={navClass} onClick={() => setMenuOpen(false)}><Ticket size={14} /> My Tickets</NavLink>}
             {session && <NavLink to="/profile" className={navClass} onClick={() => setMenuOpen(false)}><UserRound size={14} /> Profile</NavLink>}
-            {session?.user.role === "ADMIN" && <NavLink to="/admin" className={navClass} onClick={() => setMenuOpen(false)}>Admin Studio</NavLink>}
+            {session?.user?.role === "ADMIN" && <NavLink to="/admin" className={navClass} onClick={() => setMenuOpen(false)}>Admin Studio</NavLink>}
           </nav>
           <div className="header-actions">
             {session ? (
-              <Link className="avatar-button" to="/profile" aria-label="Open profile">{initials(session.user.name)}</Link>
+              <Link className="avatar-button" to="/profile" aria-label="Open profile">{initials(session.user?.name)}</Link>
             ) : (
               <><Link className="button button-quiet button-compact" to="/login">Sign in</Link><Link className="button button-amber button-compact" to="/register">Create account</Link></>
             )}
@@ -43,6 +43,6 @@ export function AppLayout() {
   );
 }
 
-function initials(name: string) {
-  return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
+function initials(name?: string | null) {
+  return (name || "U").trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "U";
 }

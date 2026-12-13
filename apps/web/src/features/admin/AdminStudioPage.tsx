@@ -5,8 +5,9 @@ import { useForm, type FieldPath, type FieldValues, type UseFormReturn } from "r
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, MapPin, Plus, Save, Trash2, X } from "lucide-react";
 import { apiFetch, jsonBody } from "../../lib/api.js";
-import type { EventPage, EventSummary } from "../../types/event.js";
+import type { AdminAnalytics, EventPage, EventSummary } from "../../types/event.js";
 import { TicketCheckInPanel } from "./TicketCheckInPanel.js";
+import { EventSourcesPanel } from "./EventSourcesPanel.js";
 
 const createBaseSchema = z.object({
   code: z.string().trim().toUpperCase().min(1).max(40).regex(/^[A-Z0-9][A-Z0-9_-]*$/),
@@ -24,6 +25,7 @@ const createBaseSchema = z.object({
   endsAt: z.string().min(1),
   ticketPrice: z.coerce.number().min(0).multipleOf(0.01),
   totalSeats: z.coerce.number().int().min(0),
+  venueLayoutType: z.enum(["GENERAL_ADMISSION", "CINEMA", "STADIUM", "CONCERT", "THEATRE", "AUDITORIUM"]).default("GENERAL_ADMISSION"),
   imageUrl: z.union([z.string().url(), z.literal("")]).optional(),
 });
 const createSchema = createBaseSchema.refine((event) => new Date(event.endsAt) > new Date(event.startsAt), { path: ["endsAt"], message: "End time must be after start time." });
@@ -37,8 +39,9 @@ export function AdminStudioPage() {
   const queryClient = useQueryClient();
   const [editEvent, setEditEvent] = useState<EventSummary | null>(null);
   const [message, setMessage] = useState("");
-  const createForm = useForm<CreateFormValues, unknown, CreateValues>({ resolver: zodResolver(createSchema), defaultValues: { category: "concert", timezone: "Asia/Kolkata", country: "India", totalSeats: 0, ticketPrice: 0, latitude: 0, longitude: 0 } });
+  const createForm = useForm<CreateFormValues, unknown, CreateValues>({ resolver: zodResolver(createSchema), defaultValues: { category: "concert", timezone: "Asia/Kolkata", country: "India", totalSeats: 0, ticketPrice: 0, latitude: 0, longitude: 0, venueLayoutType: "GENERAL_ADMISSION" } });
   const eventsQuery = useQuery({ queryKey: ["events", "admin"], queryFn: () => apiFetch<EventPage>("/admin/events?limit=100") });
+  const analyticsQuery = useQuery({ queryKey: ["admin", "analytics"], queryFn: () => apiFetch<{ data: AdminAnalytics }>("/admin/analytics") });
   const refresh = async () => Promise.all([queryClient.invalidateQueries({ queryKey: ["events"] }), eventsQuery.refetch()]);
   const createMutation = useMutation({
     mutationFn: (values: CreateValues) => apiFetch("/events", {
@@ -70,7 +73,15 @@ export function AdminStudioPage() {
 
   return (
     <>
-      <section className="page-title"><span className="eyebrow">For event organizers</span><h1>Admin Studio</h1><p>Publish events and manage the details and seat availability people see.</p></section>
+      <section className="page-title"><span className="eyebrow">For event organizers</span><h1>Admin Studio</h1><p>Publish events, sync external discovery feeds, and manage seat availability &amp; check-ins.</p></section>
+      {analyticsQuery.data?.data && (
+        <section className="analytics-strip" aria-label="Organizer analytics">
+          <div className="analytics-card"><span>Total events</span><strong>{analyticsQuery.data.data.events.total}</strong><small>{analyticsQuery.data.data.events.demo} demo · {analyticsQuery.data.data.events.external} external</small></div>
+          <div className="analytics-card"><span>Confirmed bookings</span><strong>{analyticsQuery.data.data.bookings.confirmed}</strong><small>₹{Number(analyticsQuery.data.data.bookings.revenue).toLocaleString("en-IN")} demo volume</small></div>
+          <div className="analytics-card"><span>Issued QR tickets</span><strong>{analyticsQuery.data.data.tickets.active + analyticsQuery.data.data.tickets.checkedIn}</strong><small>{analyticsQuery.data.data.tickets.checkedIn} checked in</small></div>
+          <div className="analytics-card"><span>Live seat holds</span><strong>{analyticsQuery.data.data.inventory.activeHolds}</strong><small>{analyticsQuery.data.data.inventory.waitlistCount} on waitlist</small></div>
+        </section>
+      )}
       {message && <p className="success-note" role="status">{message}<button type="button" aria-label="Dismiss message" onClick={() => setMessage("")}><X size={14} /></button></p>}
       <div className="admin-layout">
         <section className="panel">
@@ -84,7 +95,20 @@ export function AdminStudioPage() {
             <div className="form-grid two"><Field form={createForm} name="startsAt" label="Starts at" type="datetime-local" /><Field form={createForm} name="endsAt" label="Ends at" type="datetime-local" /></div>
             <div className="form-grid three"><Field form={createForm} name="ticketPrice" label="Ticket price (₹)" type="number" /><Field form={createForm} name="totalSeats" label="Initial seats" type="number" /><Field form={createForm} name="timezone" label="IANA timezone" /></div>
             <div className="form-grid two"><Field form={createForm} name="latitude" label="Latitude" type="number" /><Field form={createForm} name="longitude" label="Longitude" type="number" /></div>
-            <Field form={createForm} name="imageUrl" label="Event image URL (optional)" type="url" />
+            <div className="form-grid two">
+              <div className="form-field">
+                <label htmlFor="field-venueLayoutType">Venue seating layout</label>
+                <select id="field-venueLayoutType" className="payment-select" {...createForm.register("venueLayoutType")}>
+                  <option value="GENERAL_ADMISSION">General admission</option>
+                  <option value="CINEMA">Cinema</option>
+                  <option value="STADIUM">Stadium</option>
+                  <option value="CONCERT">Concert venue</option>
+                  <option value="THEATRE">Theatre</option>
+                  <option value="AUDITORIUM">Auditorium</option>
+                </select>
+              </div>
+              <Field form={createForm} name="imageUrl" label="Event image URL (optional)" type="url" />
+            </div>
             <button className="button button-amber" type="submit" disabled={createMutation.isPending}><Plus size={16} /> {createMutation.isPending ? "Publishing…" : "Publish event"}</button>
           </form>
         </section>
@@ -98,6 +122,7 @@ export function AdminStudioPage() {
         </section>
       </div>
       <TicketCheckInPanel />
+      <EventSourcesPanel onNotify={setMessage} />
       {editEvent && <EditEventDialog event={editEvent} onClose={() => setEditEvent(null)} onSave={(values) => updateMutation.mutate({ id: editEvent.id, values })} saving={updateMutation.isPending} />}
     </>
   );

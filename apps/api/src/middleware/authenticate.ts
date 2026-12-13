@@ -61,3 +61,24 @@ export function requireAdmin(request: Request, _response: Response, next: NextFu
   }
   next();
 }
+
+export async function optionalAuthenticate(request: Request, _response: Response, next: NextFunction) {
+  const authorization = request.header("authorization");
+  const bearerToken = authorization?.startsWith("Bearer ") ? authorization.slice(7) : undefined;
+  const token = bearerToken ?? cookieValue(request.headers.cookie, "tickora_access");
+  if (!token) return next();
+
+  try {
+    const payload = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    if (typeof payload.sub === "string") {
+      const user = await prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { id: true, email: true, role: true },
+      });
+      if (user) request.user = user;
+    }
+  } catch {
+    // Ignore invalid/expired token for optional auth
+  }
+  next();
+}

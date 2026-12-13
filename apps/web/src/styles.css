@@ -355,3 +355,249 @@ h1, h2, h3, .brand-word { font-family: Manrope, "DM Sans", sans-serif; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Interactive Seat Map & Discovery Upgrades */
+.modal-card-wide {
+  max-width: 780px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.seatmap-wrapper {
+  border: 1px solid var(--border, #e6dccf);
+  border-radius: 14px;
+  background: #fbf8f3;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seatmap-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.seatmap-sections {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.seatmap-sections .chip {
+  border: 1px solid #dfd3c3;
+  background: #ffffff;
+  color: #2c3e50;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.seatmap-sections .chip.active {
+  background: #18283b;
+  color: #fff8ef;
+  border-color: #18283b;
+}
+
+.seatmap-zoom {
+  display: flex;
+  gap: 4px;
+}
+
+.seatmap-hold-banner {
+  background: #fff3dd;
+  border: 1px solid #f0b86e;
+  color: #7c440f;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.seatmap-canvas-scroll {
+  overflow: auto;
+  max-height: 260px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #ece3d7;
+  padding: 8px;
+}
+
+.seatmap-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  transition: transform 0.15s ease;
+}
+
+.venue-stage rect,
+.venue-stage path {
+  fill: #f0e6d8;
+  stroke: #b58d63;
+}
+
+.venue-stage text {
+  fill: #6a4c2d;
+  letter-spacing: 0.08em;
+}
+
+.seat-node {
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+
+.seat-node.seat-available rect {
+  fill: #eef4f8;
+  stroke: #6f8da6;
+  stroke-width: 1.5;
+}
+
+.seat-node.seat-available text {
+  fill: #18283b;
+}
+
+.seat-node.seat-available:hover rect {
+  fill: #fde8cf;
+  stroke: #df8846;
+}
+
+.seat-node.seat-selected rect {
+  fill: #df8846;
+  stroke: #8c4a14;
+  stroke-width: 2;
+}
+
+.seat-node.seat-selected text {
+  fill: #ffffff;
+}
+
+.seat-node.seat-mine rect {
+  fill: #1f7a5c;
+  stroke: #114b38;
+  stroke-width: 1.8;
+}
+
+.seat-node.seat-mine text {
+  fill: #ffffff;
+}
+
+.seat-node.seat-held rect {
+  fill: #f3d7a4;
+  stroke: #c48d36;
+  cursor: not-allowed;
+}
+
+.seat-node.seat-held text {
+  fill: #6b4c17;
+}
+
+.seat-node.seat-booked {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.seat-node.seat-booked rect {
+  fill: #d8dee4;
+  stroke: #9aa5b1;
+}
+
+.seat-node.seat-booked text {
+  fill: #52606d;
+}
+
+.seatmap-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #52606d;
+}
+
+.seatmap-legend {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.seatmap-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.legend-dot.available { background: #eef4f8; border: 1px solid #6f8da6; }
+.legend-dot.selected { background: #df8846; }
+.legend-dot.mine { background: #1f7a5c; }
+.legend-dot.held { background: #f3d7a4; }
+.legend-dot.booked { background: #d8dee4; }
+
+.seat-hold-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.seat-hold-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.analytics-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.analytics-card {
+  background: #ffffff;
+  border: 1px solid #e6dccf;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.analytics-card span {
+  font-size: 12px;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.analytics-card strong {
+  font-size: 24px;
+  color: #18283b;
+}
+
+.analytics-card small {
+  font-size: 12px;
+  color: #7c5c3e;
+}
+
+.waitlist-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e6dccf;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

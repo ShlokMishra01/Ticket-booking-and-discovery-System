@@ -26,9 +26,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let active = true;
-    apiFetch<{ user: SessionUser }>("/auth/me")
+    apiFetch<{ user?: SessionUser }>("/auth/me")
       .then((result) => {
         if (!active) return;
+        if (!result?.user) {
+          sessionStorage.removeItem("tickora-user");
+          setCurrentSession(null);
+          return;
+        }
         sessionStorage.setItem("tickora-user", JSON.stringify(result.user));
         setCurrentSession({ user: result.user });
       })

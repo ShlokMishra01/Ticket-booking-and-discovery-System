@@ -16,7 +16,7 @@ type Booking = {
   status: "PENDING" | "CONFIRMED" | "CANCELLED" | "FAILED";
   ticketTier: { name: string } | null;
   demoPayment: { status: "PENDING" | "SUCCESS" | "FAILED" | "CANCELLED" | "REFUNDED"; method: "UPI" | "CARD"; amount: string } | null;
-  issuedTickets: Array<{ id: string; token: string; status: "ACTIVE" | "CHECKED_IN" | "CANCELLED" | "REFUNDED" }>;
+  issuedTickets: Array<{ id: string; token: string; status: "ACTIVE" | "CHECKED_IN" | "CANCELLED" | "REFUNDED"; seatLabel?: string | null }>;
   event: { code: string; name: string; venueName: string; city: string; startsAt: string; timezone: string; imageUrl: string | null; organizerName: string; isDemo: boolean };
 };
 
@@ -55,7 +55,7 @@ export function MyBookingsPage() {
               <h2><Link to={`/events/${encodeURIComponent(booking.event.code)}`}>{booking.event.name}</Link></h2>
               <div className="ticket-meta"><span><CalendarDays size={13} /> {formatDate(startsAt, booking.event.timezone)}</span><span><MapPin size={13} /> {booking.event.venueName} · {booking.event.city}</span><span><Ticket size={13} /> {booking.ticketTier?.name ?? "General admission"} · {booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"}</span><span><Clock3 size={13} /> Booked {formatDate(new Date(booking.bookedAt))}</span>{booking.demoPayment && <span>{booking.event.isDemo ? "Demo " : ""}payment: {booking.demoPayment.status.toLowerCase()}</span>}</div>
               {booking.event.isDemo && <span className="demo-pill-inline">DEMO EVENT</span>}
-              {booking.issuedTickets.length > 0 && <div className="issued-tickets">{booking.issuedTickets.map((ticket, index) => <div className="issued-ticket" key={ticket.id}><QRCodeImage token={ticket.token} label={`${booking.event.name}, ticket ${index + 1}`} /><div><strong>Ticket {index + 1} · {booking.ticketTier?.name ?? "General admission"}</strong><span>Reference {booking.id.slice(0, 8).toUpperCase()} · {ticket.status.replaceAll("_", " ")}</span><button className="button button-quiet button-compact" type="button" onClick={() => window.print()}>Print tickets</button></div></div>)}</div>}
+              {booking.issuedTickets.length > 0 && <div className="issued-tickets">{booking.issuedTickets.map((ticket, index) => <div className="issued-ticket" key={ticket.id}><QRCodeImage token={ticket.token} label={`${booking.event.name}, ticket ${index + 1}`} /><div><strong>Ticket {index + 1} · {ticket.seatLabel ?? booking.ticketTier?.name ?? "General admission"}</strong><span>Reference {booking.id.slice(0, 8).toUpperCase()} · {ticket.status.replaceAll("_", " ")}</span><button className="button button-quiet button-compact" type="button" onClick={() => window.print()}>Print tickets</button></div></div>)}</div>}
             </div>
             <div className="ticket-actions"><span className="ticket-total">₹{formatPrice(booking.totalPrice)}</span>{canCancel && <button className="button button-outline button-compact" type="button" onClick={() => setCancelTarget(booking)}>Cancel booking</button>}</div>
           </article>;

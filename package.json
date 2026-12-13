@@ -19,7 +19,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node --env-file-if-exists=.env --import tsx prisma/seed.ts",
     "db:seed:demo": "node --env-file-if-exists=.env --import tsx prisma/seed-demo.ts",
-    "db:seed:demo:remove": "node --env-file-if-exists=.env --import tsx prisma/seed-demo.ts --remove"
+    "db:seed:demo:remove": "node --env-file-if-exists=.env --import tsx prisma/seed-demo.ts --remove",
+    "db:sync:sources": "node --env-file-if-exists=.env --import tsx prisma/seed-sources.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
@@ -53,6 +54,7 @@
     "@types/qrcode": "^1.5.6",
     "@zxing/browser": "^0.2.1",
     "bcrypt": "^6.0.0",
+    "cheerio": "^1.2.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "express-rate-limit": "^8.0.1",

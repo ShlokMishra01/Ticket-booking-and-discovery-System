@@ -127,7 +127,7 @@ export function MapView({ events, selectedCode, focus, onSelect, onBoundsChange 
   useEffect(() => {
     const map = mapRef.current;
     const event = events.find((candidate) => candidate.code === selectedCode);
-    if (!map || !event) return;
+    if (!map || !event || event.hasVerifiedCoordinates === false) return;
     map.flyTo({ center: [event.longitude, event.latitude], zoom: Math.max(map.getZoom(), 7), duration: 500 });
   }, [events, selectedCode]);
 
@@ -142,12 +142,14 @@ export function MapView({ events, selectedCode, focus, onSelect, onBoundsChange 
 function featureCollection(events: EventSummary[]): GeoJSON.FeatureCollection<GeoJSON.Point, Record<string, string | number>> {
   return {
     type: "FeatureCollection",
-    features: events.map((event) => ({
-      type: "Feature",
-      id: event.id,
-      geometry: { type: "Point", coordinates: [event.longitude, event.latitude] },
-      properties: { code: event.code, name: event.name, category: event.category },
-    })),
+    features: events
+      .filter((event) => event.hasVerifiedCoordinates !== false)
+      .map((event) => ({
+        type: "Feature",
+        id: event.id,
+        geometry: { type: "Point", coordinates: [event.longitude, event.latitude] },
+        properties: { code: event.code, name: event.name, category: event.category },
+      })),
   };
 }
 

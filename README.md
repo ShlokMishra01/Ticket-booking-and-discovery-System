@@ -31,13 +31,14 @@ Tickora is a full-stack event discovery and ticketing demo. Explore events in a 
 
 ## What you can do
 
-- **Discover events:** browse a map or list, search and filter by city, category, dates, and price, and open event details.
-- **Compare tickets:** view organizers, cancellation information, availability, and ticket tiers.
+- **Discover events:** browse a map or list across real external public Indian sources (13 cities) and clearly labeled demo events, search and filter by city, category, source type, dates, and price, and open event details.
+- **Interactive seat selection & holds:** choose seats on Cinema, Stadium, Concert, Theatre, and Auditorium layouts with 10-minute transactional `FOR UPDATE` seat holds and live countdown timers.
+- **FIFO waitlists:** join and leave waitlists on sold-out TICKORA-managed events with automatic offer promotion on cancellation.
+- **Compare tickets & official external links:** view organizers, cancellation information, availability, and ticket tiers; external listings direct users to their official source instead of simulating unauthorized seats.
+- **Automated event discovery:** background scheduler (every 30 minutes) plus Admin Studio source registration (`HTML_JSONLD`, `ICS`, `RSS`, `API_JSON`) with SSRF protection, conditional hash caching, retry tracking, and stale-event detection.
 - **Try checkout safely:** choose a simulated Demo UPI or Demo Card method and test success, failure, or cancellation outcomes. Only successful demo payments reserve inventory and issue tickets.
-- **Manage tickets:** view booking history and individual QR tickets, print tickets, or cancel an eligible booking.
-- **Check in attendees:** admins can scan a QR code with a supported camera or enter a ticket code. Check-ins are audited and repeat scans are rejected.
-- **Explore sample data:** seed 36 clearly labeled fictional events across 12 Indian destinations, and safely remove the demo events later.
-- **Manage events:** admins can create and update events, add seats, and view events from Admin Studio.
+- **Manage tickets:** view booking history and individual QR tickets (with seat labels), print tickets, or cancel an eligible booking.
+- **Check in attendees & organizer analytics:** admins can scan a QR code with a supported camera or enter a ticket code, and view live booking/revenue/hold/waitlist analytics in Admin Studio.
 
 ## Run locally
 
@@ -76,6 +77,7 @@ npm run db:generate
 npm run db:deploy
 npm run db:seed
 npm run db:seed:demo
+npm run db:sync:sources
 ```
 
 The demo seed is repeatable. To remove its events later:
@@ -120,6 +122,7 @@ Failed or cancelled demo payments issue no tickets and reserve no inventory. The
 | `CLIENT_ORIGIN` | Allowed web origin; `.env.example` sets `http://localhost:5180` (code fallback: `http://localhost:5173`) |
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | Account created by `npm run db:seed` |
 | `DEMO_PAYMENTS_ENABLED` | Demo-payment toggle for production; payment flows are enabled in non-production environments |
+| `ENABLE_AUTO_INGESTION` | Set to `false` to disable the 30-minute background event discovery scheduler |
 
 Demo payments are not a substitute for a payment provider. In production, the API disables the demo payment route unless `DEMO_PAYMENTS_ENABLED=true`; do not enable it as a way to accept real payments.
 
@@ -139,6 +142,7 @@ Demo payments are not a substitute for a payment provider. In production, the AP
 | `npm run db:seed` | Create or update the configured admin account |
 | `npm run db:seed:demo` | Add or update the fictional demo events |
 | `npm run db:seed:demo:remove` | Safely remove or cancel seeder-owned demo events |
+| `npm run db:sync:sources` | Register permitted public Indian event sources and run an immediate crawl |
 
 **Integration tests need a disposable database.** They create and clean up fixture records; do not point them at production data.
 
@@ -189,7 +193,34 @@ All endpoints are prefixed with `/api`. Protected routes require authentication;
 | `POST` | `/bookings/demo-payments` | Run a simulated demo checkout |
 | `POST` | `/bookings/:id/cancel` | Cancel an eligible booking |
 | `GET` | `/admin/events` | Admin event list |
+| `GET` | `/admin/analytics` | Organizer analytics summary |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/admin/sources` | Manage external event discovery sources |
+| `POST` | `/admin/sources/:id/sync` and `/admin/sources/sync-all` | Trigger event source crawl |
 | `POST` | `/admin/verify-ticket` | Validate and check in a ticket |
+| `GET`, `POST`, `DELETE` | `/events/:id/seat-map` and `/events/:id/holds` | Interactive seat map and 10-minute transactional holds |
+| `GET`, `POST`, `DELETE` | `/events/:id/waitlist/me` and `/events/:id/waitlist` | FIFO waitlist management |
+
+## Known Limitations
+
+- Major commercial ticketing portals (e.g., BookMyShow, District, Insider) use anti-bot/Cloudflare protections and do not expose open public feeds, so they are intentionally excluded.
+- Real-time WebSocket push for seat holds is not included; seat status refreshes on map load, hold/release actions, and checkout.
+- Demo payments are simulated and must not be used for real monetary transactions.
+
+## Submission Screenshot Checklist
+
+1. **Homepage** (`/`) — Discovery hero, city/category/source filters, event cards.
+2. **Real External Event Discovery** — Filtered by `External feeds` and an Indian city (e.g., Bengaluru / Mumbai / Delhi) showing `"Check source"` pricing where undisclosed.
+3. **Geospatial Map** (`/map`) — MapLibre clusters and pins for verified coordinates, synchronized with event cards.
+4. **Event Details & Source Attribution** (`/events/:code`) — Original organizer, source link (`Book on official source`), and `lastVerifiedAt` timestamp.
+5. **Interactive Seat Selection** — `SeatMapSelector` modal showing Cinema/Theatre/Stadium/Concert/Auditorium layout and 10-minute hold countdown.
+6. **Demo Payment** — Demo UPI / Demo Card checkout with clear `DEMO PAYMENT` notice.
+7. **Digital QR Ticket** (`/my-tickets`) — Issued per-seat QR code with seat label and cancellation modal.
+8. **QR Verification** (`/admin`) — Ticket check-in panel showing `VALID` on first scan and `ALREADY_USED` on duplicate scan.
+9. **Admin Source Management & Organizer Analytics** (`/admin`) — Registered public Indian feeds, sync status, and live analytics cards.
+
+## Third-Party Attributions
+
+See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for MIT-licensed open-source attributions (`EventEase`, `events-searcher`, and `seatmap-canvas`).
 
 ## Verification
 

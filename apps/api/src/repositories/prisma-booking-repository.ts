@@ -1,7 +1,8 @@
-import { BookingStatus, EventStatus, Prisma } from "@prisma/client";
+import { BookingStatus, EventStatus, Prisma, SeatInventoryStatus } from "@prisma/client";
 import { prisma } from "../db/prisma.js";
 import type { ReservationCommand, ReservationGateway, ReservationResult } from "../services/booking-service.js";
 import type { CancellationCommand, CancellationGateway, CancellationResult } from "../services/cancellation-service.js";
+import { promoteWaitlistForEvent } from "../services/waitlist-service.js";
 
 type LockedEvent = {
   id: string;
@@ -26,7 +27,7 @@ export class PrismaBookingRepository implements ReservationGateway, Cancellation
         status: true,
         ticketTier: { select: { name: true } },
         demoPayment: { select: { status: true, method: true, amount: true } },
-        issuedTickets: { select: { id: true, token: true, status: true } },
+        issuedTickets: { select: { id: true, token: true, status: true, seatLabel: true } },
         event: {
           select: {
             code: true,
@@ -113,7 +114,17 @@ export class PrismaBookingRepository implements ReservationGateway, Cancellation
 
       await tx.booking.update({ where: { id: booking.id }, data: { status: BookingStatus.CANCELLED } });
       await tx.demoPayment.updateMany({ where: { bookingId: booking.id, status: "SUCCESS" }, data: { status: "REFUNDED" } });
+      const ticketsWithSeats = await tx.issuedTicket.findMany({
+        where: { bookingId: booking.id, seatId: { not: null } },
+        select: { seatId: true },
+      });
       await tx.issuedTicket.updateMany({ where: { bookingId: booking.id, status: "ACTIVE" }, data: { status: "REFUNDED" } });
+      if (ticketsWithSeats.length > 0) {
+        await tx.seat.updateMany({
+          where: { id: { in: ticketsWithSeats.map((t) => t.seatId!) }, status: SeatInventoryStatus.BOOKED },
+          data: { status: SeatInventoryStatus.AVAILABLE },
+        });
+      }
       await tx.event.update({
         where: { id: ownedBooking.event_id },
         data: { availableSeats: { increment: booking.tickets } },
@@ -121,6 +132,7 @@ export class PrismaBookingRepository implements ReservationGateway, Cancellation
       if (booking.ticket_tier_id) {
         await tx.ticketTier.update({ where: { id: booking.ticket_tier_id }, data: { availableSeats: { increment: booking.tickets } } });
       }
+      await promoteWaitlistForEvent(tx, ownedBooking.event_id, command.now);
       return { ok: true, bookingId: booking.id, ticketsRestored: booking.tickets };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }

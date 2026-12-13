@@ -22,6 +22,7 @@ export function DiscoverPage() {
   const [venue, setVenue] = useState("");
   const [city, setCity] = useState("");
   const [category, setCategory] = useState("");
+  const [sourceType, setSourceType] = useState<"" | "DEMO" | "EXTERNAL" | "INTERNAL">("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [from, setFrom] = useState("");
@@ -35,7 +36,7 @@ export function DiscoverPage() {
   const [finderPrompt, setFinderPrompt] = useState("");
   const [finderMessage, setFinderMessage] = useState("");
   const [view, setView] = useState<ViewMode>(location.pathname === "/map" ? "map" : "both");
-  const debounced = useDebounced({ query, venue, city, category, minPrice, maxPrice, from, to }, 250);
+  const debounced = useDebounced({ query, venue, city, category, sourceType, minPrice, maxPrice, from, to }, 250);
   const weekend = useMemo(() => isWeekend && !from && !to ? nextWeekendRange() : null, [isWeekend, from, to]);
 
   const requestParams = useMemo(() => {
@@ -44,6 +45,7 @@ export function DiscoverPage() {
     if (debounced.venue.trim()) params.set("venue", debounced.venue.trim());
     if (debounced.city.trim()) params.set("city", debounced.city.trim());
     if (debounced.category) params.set("category", debounced.category);
+    if (debounced.sourceType) params.set("sourceType", debounced.sourceType);
     if (debounced.minPrice) params.set("minPrice", debounced.minPrice);
     if (debounced.maxPrice) params.set("maxPrice", debounced.maxPrice);
     if (debounced.from) params.set("from", new Date(`${debounced.from}T00:00:00`).toISOString());
@@ -178,7 +180,16 @@ export function DiscoverPage() {
         <label className="filter-field"><CalendarDays size={15} /><span className="sr-only">From date</span><input type="date" aria-label="From date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
         <label className="filter-field"><CalendarDays size={15} /><span className="sr-only">To date</span><input type="date" aria-label="To date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         <label className="filter-field"><Ticket size={15} /><span className="sr-only">Minimum price</span><input inputMode="decimal" type="number" min="0" placeholder="Min ₹" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} /></label>
-        <button className="button button-quiet button-compact" type="button" onClick={() => { setQuery(""); setVenue(""); setCity(""); setCategory(""); setMinPrice(""); setMaxPrice(""); setFrom(""); setTo(""); setSearchParams({}); }}><X size={14} /> Clear filters</button>
+        <label className="filter-field">
+          <span className="sr-only">Event source</span>
+          <select aria-label="Event source" value={sourceType} onChange={(event) => setSourceType(event.target.value as "" | "DEMO" | "EXTERNAL" | "INTERNAL")}>
+            <option value="">All sources</option>
+            <option value="DEMO">Demo bookable</option>
+            <option value="EXTERNAL">External feeds</option>
+            <option value="INTERNAL">TICKORA internal</option>
+          </select>
+        </label>
+        <button className="button button-quiet button-compact" type="button" onClick={() => { setQuery(""); setVenue(""); setCity(""); setCategory(""); setSourceType(""); setMinPrice(""); setMaxPrice(""); setFrom(""); setTo(""); setSearchParams({}); }}><X size={14} /> Clear filters</button>
       </div>
 
       <div className="discover-controls">
@@ -203,7 +214,16 @@ export function DiscoverPage() {
             <div className="eyebrow">{selected.category} · {selected.city}</div>
             <h3>{selected.name}</h3>
             <p>{selected.venueName} · {formatDate(selected.startsAt, selected.timezone)}</p>
-            <div className="map-popup-actions"><Link className="button button-quiet button-compact" to={`/events/${encodeURIComponent(selected.code)}`}>Event details</Link><button className="button button-primary button-compact" type="button" onClick={() => setBookingEvent(selected)} disabled={selected.availableSeats < 1 || new Date(selected.startsAt).getTime() <= now}>{selected.availableSeats < 1 ? "Sold out" : new Date(selected.startsAt).getTime() <= now ? "Started" : "Book tickets"}</button></div>
+            <div className="map-popup-actions">
+              <Link className="button button-quiet button-compact" to={`/events/${encodeURIComponent(selected.code)}`}>Event details</Link>
+              {selected.sourceType === "EXTERNAL" && selected.externalUrl ? (
+                <a className="button button-primary button-compact" href={selected.externalUrl} target="_blank" rel="noreferrer noopener">Official source</a>
+              ) : (
+                <button className="button button-primary button-compact" type="button" onClick={() => setBookingEvent(selected)} disabled={selected.availableSeats < 1 || new Date(selected.startsAt).getTime() <= now}>
+                  {selected.availableSeats < 1 ? "Sold out" : new Date(selected.startsAt).getTime() <= now ? "Started" : "Book tickets"}
+                </button>
+              )}
+            </div>
           </div>}
         </div>}
       </section>

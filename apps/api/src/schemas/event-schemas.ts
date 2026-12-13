@@ -1,3 +1,4 @@
+import { EventSourceType, VenueLayoutType } from "@prisma/client";
 import { z } from "zod";
 
 const latitudeSchema = z.number().finite().min(-90).max(90);
@@ -29,6 +30,9 @@ const eventFields = {
   ticketPrice: z.number().finite().min(0).max(99999999.99).multipleOf(0.01),
   totalSeats: z.number().int().min(0).max(10000000),
   imageUrl: z.string().url().max(500).optional(),
+  venueLayoutType: z.nativeEnum(VenueLayoutType).optional(),
+  sourceType: z.nativeEnum(EventSourceType).optional(),
+  externalUrl: z.string().url().max(800).optional(),
 };
 
 export const createEventSchema = z.object(eventFields).strict().refine(
@@ -64,6 +68,7 @@ export const eventSearchSchema = z.object({
   venue: z.string().trim().max(180).optional(),
   category: z.string().trim().max(60).optional(),
   city: z.string().trim().max(100).optional(),
+  sourceType: z.nativeEnum(EventSourceType).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
   minPrice: optionalNumber.pipe(z.number().min(0).optional()),

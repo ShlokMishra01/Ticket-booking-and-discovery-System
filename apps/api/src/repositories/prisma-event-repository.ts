@@ -29,17 +29,21 @@ export class PrismaEventRepository implements EventRepository {
     if (filters.venue) conditions.push(Prisma.sql`venue_name ILIKE ${`%${escapeLike(filters.venue)}%`} ESCAPE '\\'`);
     if (filters.category) conditions.push(Prisma.sql`LOWER(category) = LOWER(${filters.category})`);
     if (filters.city) conditions.push(Prisma.sql`city ILIKE ${`%${escapeLike(filters.city)}%`} ESCAPE '\\'`);
+    if (filters.sourceType) conditions.push(Prisma.sql`source_type = ${filters.sourceType}::"EventSourceType"`);
     if (filters.from) conditions.push(Prisma.sql`starts_at >= ${filters.from}`);
     if (filters.to) conditions.push(Prisma.sql`starts_at <= ${filters.to}`);
     if (filters.minPrice !== undefined) conditions.push(Prisma.sql`ticket_price >= ${filters.minPrice}`);
     if (filters.maxPrice !== undefined) conditions.push(Prisma.sql`ticket_price <= ${filters.maxPrice}`);
 
     if (filters.west !== undefined && filters.east !== undefined && filters.south !== undefined && filters.north !== undefined) {
-      conditions.push(Prisma.sql`latitude BETWEEN ${filters.south} AND ${filters.north}`);
-      if (filters.west <= filters.east) {
-        conditions.push(Prisma.sql`longitude BETWEEN ${filters.west} AND ${filters.east}`);
+      const lonCond = filters.west <= filters.east
+        ? Prisma.sql`longitude BETWEEN ${filters.west} AND ${filters.east}`
+        : Prisma.sql`(longitude >= ${filters.west} OR longitude <= ${filters.east})`;
+      const boundsCond = Prisma.sql`(latitude BETWEEN ${filters.south} AND ${filters.north} AND ${lonCond})`;
+      if (filters.city || filters.q) {
+        conditions.push(Prisma.sql`(${boundsCond} OR has_verified_coordinates = false)`);
       } else {
-        conditions.push(Prisma.sql`(longitude >= ${filters.west} OR longitude <= ${filters.east})`);
+        conditions.push(boundsCond);
       }
     }
 
@@ -81,6 +85,10 @@ export class PrismaEventRepository implements EventRepository {
           available_seats AS "availableSeats", status,
           image_url AS "imageUrl", organizer_name AS "organizerName",
           cancellation_policy AS "cancellationPolicy", is_demo AS "isDemo",
+          source_type AS "sourceType", external_url AS "externalUrl",
+          verification_status AS "verificationStatus", venue_layout_type AS "venueLayoutType",
+          price_known AS "priceKnown", has_verified_coordinates AS "hasVerifiedCoordinates",
+          last_seen_at AS "lastSeenAt", last_verified_at AS "lastVerifiedAt",
           created_at AS "createdAt", updated_at AS "updatedAt"
         FROM events WHERE ${where}
         ORDER BY starts_at ASC, id ASC
@@ -97,7 +105,10 @@ export class PrismaEventRepository implements EventRepository {
       where: uuidPattern.test(idOrCode)
         ? { OR: [{ id: idOrCode }, { code: idOrCode }] }
         : { code: idOrCode },
-      include: { ticketTiers: { orderBy: { price: "asc" } } },
+      include: {
+        ticketTiers: { orderBy: { price: "asc" } },
+        source: { select: { name: true, url: true, lastSyncedAt: true } },
+      },
     });
   }
 

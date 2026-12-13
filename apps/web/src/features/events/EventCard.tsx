@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarDays, MapPin, Ticket } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ExternalLink, MapPin, Ticket } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useNow } from "../../hooks/useNow.js";
 import type { EventSummary } from "../../types/event.js";
@@ -13,7 +13,8 @@ export function EventCard({ event, onSelect, onBook }: EventCardProps) {
   const now = useNow();
   const startsAt = new Date(event.startsAt);
   const hasStarted = startsAt.getTime() <= now;
-  const soldOut = event.availableSeats <= 0;
+  const isExternal = event.sourceType === "EXTERNAL";
+  const soldOut = !isExternal && event.availableSeats <= 0;
 
   return (
     <article className="event-card group">
@@ -30,6 +31,7 @@ export function EventCard({ event, onSelect, onBook }: EventCardProps) {
         )}
         <span className="category-pill">{event.category}</span>
         {event.isDemo && <span className="demo-pill">DEMO</span>}
+        {isExternal && <span className="demo-pill">EXTERNAL</span>}
         <span className="art-location"><MapPin size={13} /> {event.city}</span>
       </button>
       <div className="event-card-body">
@@ -39,18 +41,37 @@ export function EventCard({ event, onSelect, onBook }: EventCardProps) {
         </Link>
         <p className="event-card-venue"><MapPin size={14} /> {event.venueName} · {event.city}</p>
         <div className="event-card-footer">
-          <span className="event-price">{Number(event.ticketPrice) === 0 ? "Free" : `₹${formatPrice(event.ticketPrice)}`} <small>{Number(event.ticketPrice) === 0 ? "entry" : "/ ticket"}</small></span>
-          <button
-            type="button"
-            className="button button-compact button-primary"
-            disabled={soldOut || hasStarted}
-            onClick={() => onBook(event)}
-            aria-label={soldOut ? "Sold out" : hasStarted ? "Event started" : `Book ${event.name}`}
-          >
-            <Ticket size={14} /> {soldOut ? "Sold out" : hasStarted ? "Started" : "Book"}
-          </button>
+          <span className="event-price">
+            {event.priceKnown === false
+              ? "Check source"
+              : Number(event.ticketPrice) === 0
+                ? "Free"
+                : `₹${formatPrice(event.ticketPrice)}`}{" "}
+            <small>{event.priceKnown === false ? "for price" : Number(event.ticketPrice) === 0 ? "entry" : "/ ticket"}</small>
+          </span>
+          {isExternal && event.externalUrl ? (
+            <a
+              className="button button-compact button-quiet"
+              href={event.externalUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              aria-label={`Open official source for ${event.name}`}
+            >
+              <ExternalLink size={14} /> Source
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="button button-compact button-primary"
+              disabled={soldOut || hasStarted}
+              onClick={() => onBook(event)}
+              aria-label={soldOut ? "Sold out" : hasStarted ? "Event started" : `Book ${event.name}`}
+            >
+              <Ticket size={14} /> {soldOut ? "Sold out" : hasStarted ? "Started" : "Book"}
+            </button>
+          )}
         </div>
-        {!soldOut && event.availableSeats <= 10 && (
+        {!isExternal && !soldOut && event.availableSeats <= 10 && (
           <p className="seats-note">Only {event.availableSeats} tickets left</p>
         )}
       </div>

@@ -1,4 +1,5 @@
-import { Prisma, PrismaClient, EventStatus } from "@prisma/client";
+import { EventSourceType, EventStatus, EventVerificationStatus, Prisma, PrismaClient } from "@prisma/client";
+import { inferLayoutForCategory } from "../apps/api/src/services/seat-layout.js";
 
 const prisma = new PrismaClient();
 
@@ -103,6 +104,9 @@ async function main() {
       organizerName: "TICKORA Demo Organizers",
       cancellationPolicy: "Demo event. Cancellations are simulated; no real payment is collected.",
       isDemo: true,
+      sourceType: EventSourceType.DEMO,
+      verificationStatus: EventVerificationStatus.DEMO,
+      venueLayoutType: inferLayoutForCategory(idea.category, index),
     };
 
     let event = await prisma.event.findUnique({ where: { demoKey: key } });

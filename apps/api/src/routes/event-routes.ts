@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { addSeats, createEvent, deleteEvent, getEvent, searchEvents, updateEvent } from "../controllers/event-controller.js";
 import { bookTickets } from "../controllers/booking-controller.js";
-import { authenticate, requireAdmin } from "../middleware/authenticate.js";
+import { getEventSeatMap, holdEventSeats, releaseEventHolds } from "../controllers/seat-controller.js";
+import { getEventWaitlistStatus, joinEventWaitlist, leaveEventWaitlist } from "../controllers/waitlist-controller.js";
+import { authenticate, optionalAuthenticate, requireAdmin } from "../middleware/authenticate.js";
 
 export const eventRoutes = Router();
 eventRoutes.get("/", searchEvents);
@@ -11,4 +13,10 @@ eventRoutes.put("/:id", authenticate, requireAdmin, updateEvent);
 eventRoutes.delete("/:id", authenticate, requireAdmin, deleteEvent);
 eventRoutes.post("/:id/add-seats", authenticate, requireAdmin, addSeats);
 eventRoutes.post("/:id/book", authenticate, bookTickets);
+eventRoutes.get("/:id/seat-map", optionalAuthenticate, getEventSeatMap);
+eventRoutes.post("/:id/holds", authenticate, holdEventSeats);
+eventRoutes.delete("/:id/holds", authenticate, releaseEventHolds);
+eventRoutes.get("/:id/waitlist/me", authenticate, getEventWaitlistStatus);
+eventRoutes.post("/:id/waitlist", authenticate, joinEventWaitlist);
+eventRoutes.delete("/:id/waitlist", authenticate, leaveEventWaitlist);
 eventRoutes.get("/:id", getEvent);
