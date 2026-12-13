@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, MapPin, Plus, Save, Trash2, X } from "lucide-react";
 import { apiFetch, jsonBody } from "../../lib/api.js";
 import type { EventPage, EventSummary } from "../../types/event.js";
+import { TicketCheckInPanel } from "./TicketCheckInPanel.js";
 
 const createBaseSchema = z.object({
   code: z.string().trim().toUpperCase().min(1).max(40).regex(/^[A-Z0-9][A-Z0-9_-]*$/),
@@ -96,6 +97,7 @@ export function AdminStudioPage() {
           {eventsQuery.data?.data.map((event) => <AdminEventRow key={event.id} event={event} onEdit={() => setEditEvent(event)} onAddSeats={(seats) => addSeatsMutation.mutate({ id: event.id, seats })} onDelete={() => { if (window.confirm(`Delete “${event.name}”? Events with bookings cannot be deleted.`)) deleteMutation.mutate(event.id); }} busy={addSeatsMutation.isPending || deleteMutation.isPending} />)}
         </section>
       </div>
+      <TicketCheckInPanel />
       {editEvent && <EditEventDialog event={editEvent} onClose={() => setEditEvent(null)} onSave={(values) => updateMutation.mutate({ id: editEvent.id, values })} saving={updateMutation.isPending} />}
     </>
   );

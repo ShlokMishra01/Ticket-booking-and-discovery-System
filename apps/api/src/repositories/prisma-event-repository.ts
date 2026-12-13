@@ -79,7 +79,9 @@ export class PrismaEventRepository implements EventRepository {
           starts_at AS "startsAt", ends_at AS "endsAt",
           ticket_price AS "ticketPrice", total_seats AS "totalSeats",
           available_seats AS "availableSeats", status,
-          image_url AS "imageUrl", created_at AS "createdAt", updated_at AS "updatedAt"
+          image_url AS "imageUrl", organizer_name AS "organizerName",
+          cancellation_policy AS "cancellationPolicy", is_demo AS "isDemo",
+          created_at AS "createdAt", updated_at AS "updatedAt"
         FROM events WHERE ${where}
         ORDER BY starts_at ASC, id ASC
         LIMIT ${filters.limit} OFFSET ${offset}
@@ -89,12 +91,13 @@ export class PrismaEventRepository implements EventRepository {
     return { events, total: Number(countRows[0]?.total ?? 0n) };
   }
 
-  find(idOrCode: string): Promise<Event | null> {
+  find(idOrCode: string): Promise<(Event & { ticketTiers: Array<{ id: string; name: string; price: Prisma.Decimal; totalSeats: number; availableSeats: number }> }) | null> {
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     return prisma.event.findFirst({
       where: uuidPattern.test(idOrCode)
         ? { OR: [{ id: idOrCode }, { code: idOrCode }] }
         : { code: idOrCode },
+      include: { ticketTiers: { orderBy: { price: "asc" } } },
     });
   }
 

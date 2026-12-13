@@ -7,6 +7,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().default("1h"),
   CLIENT_ORIGIN: z.string().url().default("http://localhost:5173"),
+  DEMO_PAYMENTS_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
 });
 
 export const env = envSchema.parse(process.env);
+export const demoPaymentsEnabled = env.NODE_ENV !== "production" || env.DEMO_PAYMENTS_ENABLED;

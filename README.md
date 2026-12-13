@@ -1,184 +1,208 @@
-# TICKORA
+<div align="center">
+  <img src="docs/tickora-banner.svg" alt="Tickora — find your next live experience" width="100%">
+</div>
+
+<div align="center">
 
 **Discover what's happening around you.**
 
-TICKORA is a map-first event discovery and ticket booking application. Browse upcoming events by place, date, category and price; book tickets against live seat inventory; and manage bookings from a personal ticket list. Administrators can publish and update events and add seats.
+[Explore the code](#project-overview) · [Get started](#run-locally) · [How it works](#how-tickora-works) · [API](#api-at-a-glance)
 
-## Stack
+</div>
 
-- React, TypeScript, Vite, Tailwind CSS, React Router and TanStack Query
-- MapLibre GL JS with OpenStreetMap raster tiles and clustered event markers
-- Express, TypeScript, Zod, bcrypt and short-lived JWT access cookies
-- PostgreSQL and Prisma migrations
-- Vitest, React Testing Library, Supertest and PostgreSQL integration tests
-- Docker Compose for local PostgreSQL
+# Tickora
 
-## Local setup
+Tickora is a full-stack event discovery and ticketing demo. Explore events in a map or list, search by city and category, compare ticket tiers, and book a place. A successful demo checkout creates individual QR-code tickets that attendees can view and print. An admin can scan a ticket or enter its code to validate it and check the attendee in.
 
-Requirements: Node.js 22 or newer, npm, and PostgreSQL (the schema migration is compatible with the installed PostgreSQL 19 service).
+> [!IMPORTANT]
+> **Payments are simulated.** Tickora does not process real money or collect real card or UPI details. Seeded events, venues, organizers, and event descriptions are fictional demo content, not real listings.
 
-1. Install packages and prepare the environment:
+## Project overview
 
-   ```sh
-   npm ci
-   Copy-Item .env.example .env  # PowerShell
-   # cp .env.example .env       # macOS/Linux
-   ```
+| Area | Technology |
+| --- | --- |
+| Web app | React, TypeScript, Vite, Tailwind CSS |
+| Maps | MapLibre GL with OpenStreetMap tiles |
+| API | Node.js, Express, TypeScript, Zod |
+| Data | PostgreSQL, Prisma ORM, committed SQL migrations |
+| Authentication | JWT-based authentication in an HTTP-only cookie; role-protected admin routes |
+| Tickets | QR-code generation with `qrcode`; camera scanning with ZXing |
+| Tests | Vitest, React Testing Library, Supertest, Playwright, PostgreSQL integration tests |
 
-2. In `.env`, set a unique `JWT_SECRET` with at least 32 characters and a unique `ADMIN_PASSWORD` with at least 12 characters. The example values are placeholders.
+## What you can do
 
-3. Start PostgreSQL and apply the migration:
+- **Discover events:** browse a map or list, search and filter by city, category, dates, and price, and open event details.
+- **Compare tickets:** view organizers, cancellation information, availability, and ticket tiers.
+- **Try checkout safely:** choose a simulated Demo UPI or Demo Card method and test success, failure, or cancellation outcomes. Only successful demo payments reserve inventory and issue tickets.
+- **Manage tickets:** view booking history and individual QR tickets, print tickets, or cancel an eligible booking.
+- **Check in attendees:** admins can scan a QR code with a supported camera or enter a ticket code. Check-ins are audited and repeat scans are rejected.
+- **Explore sample data:** seed 36 clearly labeled fictional events across 12 Indian destinations, and safely remove the demo events later.
+- **Manage events:** admins can create and update events, add seats, and view events from Admin Studio.
 
-   ```sh
-   docker compose up -d --wait postgres
-   npm run db:generate
-   npm run db:migrate
-   npm run db:seed
-   ```
+## Run locally
 
-   The seed command creates or updates the single admin account named by `ADMIN_EMAIL`. Public registration always creates a customer account.
+### Requirements
 
-4. Start the API and web application in separate terminals:
+- Node.js 22 or newer and npm
+- Docker Desktop with Docker Compose, or another PostgreSQL 16+ database
 
-   ```sh
-   npm run dev:api
-   ```
+### 1. Install and configure
 
-   ```sh
-   npm run dev:web
-   ```
+```powershell
+npm ci
+Copy-Item .env.example .env
+```
 
-   Open `http://localhost:5180`. Vite proxies `/api` calls to the API on port 4001. The map loads OpenStreetMap tiles from the browser, so map tiles need an internet connection.
+Edit `.env` before starting the app:
+
+- Set `JWT_SECRET` to a unique random value of at least 32 characters.
+- Set a unique `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters).
+- Keep `DATABASE_URL` aligned with your PostgreSQL connection.
+
+The checked-in environment file contains development placeholders only. Do not use its example credentials or commit your `.env` file.
+
+### 2. Start PostgreSQL and initialize the database
+
+To run the included PostgreSQL service:
+
+```powershell
+docker compose up -d --wait postgres
+```
+
+Then generate the Prisma client, apply migrations, create or update the configured admin account, and add clearly labeled demo events:
+
+```powershell
+npm run db:generate
+npm run db:deploy
+npm run db:seed
+npm run db:seed:demo
+```
+
+The demo seed is repeatable. To remove its events later:
+
+```powershell
+npm run db:seed:demo:remove
+```
+
+Only events owned by the demo seeder are removed. A seeded event with existing bookings is cancelled and preserved; bookings and user accounts are not deleted.
+
+### 3. Start the API and web app
+
+Run each command in its own terminal:
+
+```powershell
+npm run dev:api
+```
+
+```powershell
+npm run dev:web
+```
+
+Open **http://localhost:5180**. The API listens on **http://localhost:4001** and Vite proxies `/api` requests to it. The health endpoint is http://localhost:4001/api/health. Map tiles are fetched from OpenStreetMap, so the map needs an internet connection.
+
+### 4. Try the booking and check-in flow
+
+1. Register a customer account or sign in with the admin account configured during seeding.
+2. Open a listing marked **DEMO**, choose a ticket tier and quantity, then complete checkout with one of the simulated outcomes.
+3. For a successful outcome, open **My Tickets** to view or print the individual QR tickets.
+4. Sign in as an admin, open Admin Studio, then scan a ticket or enter its code to check it in. Scanning it again reports that it has already been used.
+
+Failed or cancelled demo payments issue no tickets and reserve no inventory. The app does not provide production payment processing.
+
+## Configuration and safety
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | Secret used for signing authentication tokens (minimum 32 characters) |
+| `JWT_EXPIRES_IN` | Token lifetime; defaults to `1h` |
+| `PORT` | API port; this project uses `4001` for the local Vite proxy |
+| `CLIENT_ORIGIN` | Allowed web origin; defaults to `http://localhost:5180` |
+| `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | Account created by `npm run db:seed` |
+| `DEMO_PAYMENTS_ENABLED` | Demo-payment toggle for production; payment flows are enabled in non-production environments |
+
+Demo payments are not a substitute for a payment provider. In production, the API disables the demo payment route unless `DEMO_PAYMENTS_ENABLED=true`; do not enable it as a way to accept real payments.
 
 ## Useful commands
 
-| Command | Purpose |
-|---|---|
-| `npm test` | Unit, component and HTTP tests; database integration tests are skipped unless explicitly enabled |
-| `npm run test:integration` | Run PostgreSQL concurrency and rollback tests against the database in `DATABASE_URL`; use a disposable test database |
-| `npm run typecheck` | TypeScript check for application and test code |
-| `npm run build:api` | Compile the API into `dist/api` |
-| `npm run build:web` | Build the frontend into `dist/web` |
-| `npm run build` | Build both applications |
-| `npm run db:migrate` | Create/apply a development migration |
-| `npm run db:deploy` | Apply committed migrations in a deployment environment |
-| `npm run db:seed` | Ensure the environment-configured admin account exists |
+| Command | What it does |
+| --- | --- |
+| `npm run typecheck` | Type-check application and test code |
+| `npm test` | Run unit, component, and HTTP tests |
+| `npm run test:integration` | Run database-backed API and concurrency tests against `DATABASE_URL` |
+| `npm run test:e2e` | Run Playwright end-to-end tests |
+| `npm run build` | Build both API and web app |
+| `npm run build:api` | Compile the API |
+| `npm run build:web` | Build the frontend |
+| `npm run db:generate` | Generate the Prisma client |
+| `npm run db:deploy` | Apply committed migrations |
+| `npm run db:seed` | Create or update the configured admin account |
+| `npm run db:seed:demo` | Add or update the fictional demo events |
+| `npm run db:seed:demo:remove` | Safely remove or cancel seeder-owned demo events |
 
-`npm run test:integration` is destructive only to rows created by its fixtures, but it still requires a **disposable PostgreSQL database**. It removes those fixture bookings, events and users after each test. Do not point it at a production database.
+**Integration tests need a disposable database.** They create and clean up fixture records; do not point them at production data.
 
-## Application behavior
+## How Tickora works
 
-- **Discover:** upcoming published events with search, date, price, category, venue and city filters. The list can load additional pages.
-- **Explore Map:** real event coordinates, marker clustering, clickable event previews, a map/list toggle, map-bound search, and mobile preview placement. Selecting a city is available through the city field. Browser geolocation starts only after the user clicks the location control; the browser then asks for permission.
-- **Accounts:** registration, login and logout. The JWT is held in a short-lived `HttpOnly`, `SameSite=Lax` cookie; the browser stores only the display profile in tab-scoped session storage.
-- **Bookings:** integer ticket quantities, booking-time unit-price snapshots, computed totals, current user's history, and owner-only cancellation before the event starts.
-- **Admin Studio:** publish, edit and delete events and add seats. The API checks admin role and ownership rules; events with bookings cannot be deleted.
-- **No sample events are seeded.** Discovery remains empty until an admin publishes genuine event details and coordinates.
+### Booking and ticket lifecycle
 
-## Architecture
+The API validates the selected event and ticket tier, then processes the simulated payment and booking in a database transaction. Successful checkouts atomically update inventory and issue one unique, random ticket token per ticket. Failed and cancelled checkouts do not decrement inventory or issue tickets. Idempotency keys protect payment requests against accidental duplicate submissions.
 
-The codebase is a modular monolith. API routes delegate through controllers and services to Prisma repositories. The booking repository locks the event row in PostgreSQL before changing inventory and creates the booking in the same transaction. Cancellation locks the event, checks the booking owner and confirmed state, then marks the booking cancelled and restores inventory in one transaction.
+Each ticket QR contains its own validation token. Admin check-in validates that token, updates the ticket state atomically, and records an audit entry. A cancelled or refunded ticket cannot be checked in.
+
+### Architecture
+
+The project is a modular monolith. Express routes pass requests to controllers and services; Prisma repositories handle database access. PostgreSQL transactions and row locks protect inventory changes and cancellation flows.
 
 ```text
-apps/api/src/{routes,controllers,services,repositories,domain,schemas,middleware,db,shared}
-apps/web/src/{pages,features,components,hooks,lib,state,types}
-prisma/schema.prisma
-prisma/migrations/
-tests/integration/
-docs/openapi.yaml
+apps/
+  api/src/                 Express API: routes, controllers, services, repositories
+  web/src/                 React app: discovery, maps, booking, tickets, admin
+prisma/
+  schema.prisma            Database models
+  migrations/              Versioned schema migrations
+  seed.ts                  Admin account seeder
+  seed-demo.ts             Repeatable synthetic event seeder
+tests/
+  integration/             API lifecycle, booking, and ticket-flow tests
+docs/
+  openapi.yaml             API specification
+  TEST_REPORT.md           Recorded verification results and limitations
 ```
 
-```mermaid
-erDiagram
-  USER ||--o{ BOOKING : places
-  EVENT ||--o{ BOOKING : receives
-  USER {
-    uuid id PK
-    string email UK
-    string password_hash
-    enum role
-  }
-  EVENT {
-    uuid id PK
-    string code UK
-    string name
-    string category
-    string venue_name
-    string city
-    string timezone
-    float latitude
-    float longitude
-    datetime starts_at
-    decimal ticket_price
-    int total_seats
-    int available_seats
-  }
-  BOOKING {
-    uuid id PK
-    uuid user_id FK
-    uuid event_id FK
-    int tickets
-    decimal unit_price_snapshot
-    decimal total_price
-    datetime booked_at
-    enum status
-  }
+### API at a glance
+
+All endpoints are prefixed with `/api`. Protected routes require authentication; event management and ticket verification require an admin account.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | API health check |
+| `POST` | `/auth/register` | Register a customer |
+| `POST` | `/auth/login` | Sign in |
+| `POST` | `/auth/logout` | Sign out |
+| `GET` | `/auth/me` | Get the current account |
+| `GET` | `/events` | Browse and filter events |
+| `GET` | `/events/:id` | Get an event by ID or code |
+| `POST`, `PUT`, `DELETE` | `/events` and `/events/:id` | Admin event management |
+| `POST` | `/events/:id/add-seats` | Add event inventory (admin) |
+| `GET` | `/bookings/me` | List the signed-in user's bookings |
+| `POST` | `/bookings/demo-payments` | Run a simulated demo checkout |
+| `POST` | `/bookings/:id/cancel` | Cancel an eligible booking |
+| `GET` | `/admin/events` | Admin event list |
+| `POST` | `/admin/verify-ticket` | Validate and check in a ticket |
+
+## Verification
+
+Run the checks from the repository root:
+
+```powershell
+npm run typecheck
+npm test
+npm run build
 ```
 
-PostgreSQL constraints enforce unique account email and event code, valid geographic ranges, positive booking quantity, nonnegative prices and valid seat counts. Application-level Zod validation rejects malformed input before the database.
+For PostgreSQL-backed integration coverage, configure `DATABASE_URL` to point to a disposable database and run `npm run test:integration`. See [the test report](docs/TEST_REPORT.md) for recorded results and known limitations.
 
-## API
+## License
 
-The OpenAPI document is [docs/openapi.yaml](docs/openapi.yaml). Main routes:
-
-| Method and path | Access | Action |
-|---|---|---|
-| `POST /api/auth/register` | Public | Register a customer |
-| `POST /api/auth/login` | Public, rate limited | Log in and set the access cookie |
-| `POST /api/auth/logout` | Public | Clear the access cookie |
-| `GET /api/auth/me` | Signed in | Return the current user |
-| `GET /api/events` | Public | Browse upcoming published events |
-| `GET /api/events/search` | Public | Search using the same filters as the event list |
-| `GET /api/events/:id` | Public | Read by UUID or event code |
-| `POST /api/events` | Admin | Create an event |
-| `PUT /api/events/:id` | Admin | Update event details |
-| `DELETE /api/events/:id` | Admin | Delete an event that has no bookings |
-| `POST /api/events/:id/add-seats` | Admin | Add total and available seats |
-| `POST /api/events/:id/book` | Signed in | Reserve tickets atomically |
-| `GET /api/bookings/me` | Signed in | List the caller's bookings |
-| `POST /api/bookings/:id/cancel` | Booking owner | Cancel once before the event starts |
-| `GET /api/admin/events` | Admin | List all events, including past and cancelled events |
-
-Search accepts name/query, venue, city, category, date range, minimum/maximum price, complete map bounds (`west`, `south`, `east`, `north`), or paired latitude/longitude with a radius up to 500 km. All filters can be combined.
-
-## Test-driven development and test report
-
-The Git history starts with failing ticket-rule and sold-out-card tests, followed by their passing implementations. The PostgreSQL integration tests have been run successfully against the local `tickora` database. They cover 20 competing reservations for five seats, concurrent cancellation, owner enforcement, rollback, and API lifecycle flows. See [the test report](docs/TEST_REPORT.md) for the browser-runner limitation.
-
-Run `npm test`, `npm run typecheck`, `npm run build:api` and `npm run build:web` for the local checks. The checked-in [test report](docs/TEST_REPORT.md) records the latest actual results and notes database tests that could not run.
-
-## Screenshots
-
-Screenshots of the running application belong in `docs/screenshots/`. They should be captured against a running PostgreSQL database with real admin-entered events; no sample event content is included to make a screenshot look populated.
-
-## Assessment compliance checklist
-
-- [x] Registration, login, secure password hashing, JWT authentication and admin role checks
-- [x] Event CRUD, unique event codes, search filters and seat addition
-- [x] Owner-only booking history and cancellation
-- [x] Booking-time price snapshots, event start checks and inventory constraints
-- [x] Map-first event exploration, map bounds and radius query support
-- [x] Fresh Git repository and AI co-author trailers on AI-assisted commits
-- [x] README setup, API and architecture documentation, and AI usage disclosure
-- [x] Execute PostgreSQL integration/concurrency tests on a real PostgreSQL service
-- [ ] Capture application screenshots with real database records
-- [ ] Save a complete, unedited export/copy of every AI assessment conversation under `prompts/` (see note below)
-- [ ] Publish a public repository or create a Git bundle for submission
-
-## My AI Usage
-
-I used **OpenAI Codex** to help inspect the assessment, plan the architecture, implement backend and frontend code, draft tests and documentation, debug build/type errors, and review security and database transaction choices. The assistant also helped structure the initial test-first commits; the code and test results in this repository are the actual artifacts, not claimed coverage figures.
-
-AI assistance accelerated scaffolding and helped identify issues during implementation, including dependency advisories and route/build problems. It also required careful human review: I checked generated changes against the assessment, kept the event dataset empty instead of inventing listings, and ran the PostgreSQL concurrency suite against the local database before recording its passing result.
-
-The assessment requires complete unedited AI conversation exports or copies in `prompts/`. Codex does not expose a conversation export through the tools available in this session, so no partial or reconstructed transcript is included. Add the original export/copy before submitting.
+No license file is currently included. All rights remain with the project author unless a license is added.

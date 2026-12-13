@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { CalendarDays, LocateFixed, Map as MapIcon, Search, SlidersHorizontal, Ticket, X } from "lucide-react";
+import { CalendarDays, LocateFixed, Map as MapIcon, Search, Send, SlidersHorizontal, Sparkles, Ticket, X } from "lucide-react";
 import { apiFetch } from "../../lib/api.js";
 import type { EventPage, EventSummary } from "../../types/event.js";
 import { EventCard } from "./EventCard.js";
@@ -31,6 +31,9 @@ export function DiscoverPage() {
   const [bookingEvent, setBookingEvent] = useState<EventSummary | null>(null);
   const [focus, setFocus] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationMessage, setLocationMessage] = useState("");
+  const [finderOpen, setFinderOpen] = useState(false);
+  const [finderPrompt, setFinderPrompt] = useState("");
+  const [finderMessage, setFinderMessage] = useState("");
   const [view, setView] = useState<ViewMode>(location.pathname === "/map" ? "map" : "both");
   const debounced = useDebounced({ query, venue, city, category, minPrice, maxPrice, from, to }, 250);
   const weekend = useMemo(() => isWeekend && !from && !to ? nextWeekendRange() : null, [isWeekend, from, to]);
@@ -98,6 +101,39 @@ export function DiscoverPage() {
     );
   }
 
+  function findEvents(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const prompt = finderPrompt.trim();
+    if (!prompt) return;
+    const lower = prompt.toLowerCase();
+    const cities = ["mumbai", "pune", "nagpur", "delhi", "bengaluru", "bangalore", "hyderabad", "chennai", "kolkata", "ahmedabad", "jaipur", "goa", "lucknow", "indore", "chandigarh", "kochi", "varanasi"];
+    const foundCity = cities.find((name) => lower.includes(name));
+    const categories = ["comedy", "concert", "music", "spiritual", "religious", "theatre", "cultural", "festival", "exhibition", "technology", "conference", "workshop", "education", "sports", "food", "dining", "nightlife", "family"];
+    const foundCategory = categories.find((name) => lower.includes(name));
+    const categoryAliases: Record<string, string> = { comedy: "comedy", music: "concert", religious: "spiritual", cultural: "theatre", exhibition: "festival", technology: "conference", education: "workshop", dining: "food" };
+    const budget = lower.match(/(?:under|below|budget(?: of)?|₹|rs\.?\s*)(\d[\d,]*)/);
+    if (foundCity) {
+      const cityName = foundCity === "bangalore" ? "Bengaluru" : foundCity.charAt(0).toUpperCase() + foundCity.slice(1);
+      setCity(cityName);
+      const point = cityCoordinates[cityName.toLowerCase()];
+      if (point) setFocus(point);
+    }
+    if (foundCategory) setCategory(categoryAliases[foundCategory] ?? foundCategory);
+    if (budget?.[1]) setMaxPrice(budget[1].replaceAll(",", ""));
+    if (/today/.test(lower)) {
+      const today = new Date();
+      setFrom(localDate(today)); setTo(localDate(today)); setSearchParams({});
+    } else if (/weekend|saturday|sunday/.test(lower)) {
+      setFrom(""); setTo(""); setSearchParams({ weekend: "1" });
+    } else if (/next 7 days|this week/.test(lower)) {
+      const today = new Date(); const end = new Date(today); end.setDate(end.getDate() + 7);
+      setFrom(localDate(today)); setTo(localDate(end)); setSearchParams({});
+    }
+    const understood = [foundCity && `in ${foundCity === "bangalore" ? "Bengaluru" : foundCity}`, foundCategory && `for ${foundCategory}`, budget && `under ₹${budget[1]}`, /today/.test(lower) && "today", /weekend|saturday|sunday/.test(lower) && "this weekend", /next 7 days|this week/.test(lower) && "the next seven days"].filter(Boolean);
+    setFinderMessage(understood.length ? `Searching published events ${understood.join(" · ")}. Results below come from TICKORA listings.` : "Tell me a city, event style, budget, or date. I’ll filter published TICKORA events for you.");
+    setFinderPrompt("");
+  }
+
   return (
     <>
       <section className="discover-heading">
@@ -112,10 +148,28 @@ export function DiscoverPage() {
         </div>
       </section>
 
+      <section className="discovery-intro" aria-label="TICKORA event finder">
+        <div className="discovery-intro-copy">
+          <span className="eyebrow">Good plans start here</span>
+          <h2>Make room for a little more out there.</h2>
+          <p>Find things worth showing up for, from live music to late-night laughs, wherever you are in India.</p>
+        </div>
+        <div className="discovery-intro-actions">
+          <Link className="button button-amber" to="/map"><MapIcon size={16} /> Explore the map</Link>
+          <button className="button button-light" type="button" aria-expanded={finderOpen} onClick={() => setFinderOpen(!finderOpen)}><Sparkles size={16} /> Ask the event finder</button>
+        </div>
+      </section>
+
+      {finderOpen && <section className="finder-panel" aria-label="Event finder">
+        <div className="finder-heading"><span className="finder-icon"><Sparkles size={17} /></span><div><strong>Let’s find your kind of outing</strong><p>Try “Pune comedy this weekend under ₹1500”. I’ll search real published listings.</p></div></div>
+        <form className="finder-form" onSubmit={findEvents}><label className="sr-only" htmlFor="finder-prompt">Describe the event you want</label><input id="finder-prompt" value={finderPrompt} onChange={(event) => setFinderPrompt(event.target.value)} placeholder="City, vibe, date, budget…" /><button className="button button-primary" type="submit"><Send size={15} /> Find events</button></form>
+        {finderMessage && <p className="finder-response" role="status">{finderMessage} {events.length > 0 && <strong>{events.length} shown in the current results.</strong>}</p>}
+      </section>}
+
       <form className="filter-bar" onSubmit={(event) => event.preventDefault()} aria-label="Search event filters">
         <label className="filter-field"><Search size={16} /><span className="sr-only">Search by event name</span><input placeholder="Event, artist or experience" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
         <label className="filter-field"><MapIcon size={15} /><span className="sr-only">Search by venue</span><input placeholder="Venue" value={venue} onChange={(event) => setVenue(event.target.value)} /></label>
-        <label className="filter-field"><LocateFixed size={15} /><span className="sr-only">Select city</span><input placeholder="City" value={city} onChange={(event) => setCity(event.target.value)} /></label>
+        <label className="filter-field"><LocateFixed size={15} /><span className="sr-only">Select city</span><input placeholder="City" value={city} onChange={(event) => { const value = event.target.value; setCity(value); const point = cityCoordinates[value.trim().toLowerCase()]; if (point) setFocus(point); }} /></label>
         <label className="filter-field"><SlidersHorizontal size={15} /><span className="sr-only">Filter by category</span><input aria-label="Category" list="event-categories" placeholder="Category" value={category} onChange={(event) => setCategory(event.target.value)} /><datalist id="event-categories"><option value="concert" /><option value="conference" /><option value="sports" /><option value="theatre" /><option value="festival" /></datalist></label>
         <label className="filter-field"><Ticket size={15} /><span className="sr-only">Maximum price</span><input inputMode="decimal" type="number" min="0" placeholder="Max ₹" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} /></label>
         <button className="button button-primary" type="button" onClick={chooseLocation}><LocateFixed size={15} /> My location</button>
@@ -169,6 +223,19 @@ function useDebounced<T>(value: T, delay: number): T {
 
 function sameBounds(a: Bounds | null, b: Bounds) {
   return !!a && a.west === b.west && a.south === b.south && a.east === b.east && a.north === b.north;
+}
+
+const cityCoordinates: Record<string, { latitude: number; longitude: number }> = {
+  mumbai: { latitude: 19.076, longitude: 72.878 }, pune: { latitude: 18.52, longitude: 73.856 }, nagpur: { latitude: 21.146, longitude: 79.088 },
+  delhi: { latitude: 28.614, longitude: 77.209 }, bengaluru: { latitude: 12.972, longitude: 77.595 }, hyderabad: { latitude: 17.385, longitude: 78.487 },
+  chennai: { latitude: 13.083, longitude: 80.27 }, kolkata: { latitude: 22.573, longitude: 88.364 }, ahmedabad: { latitude: 23.022, longitude: 72.571 },
+  jaipur: { latitude: 26.913, longitude: 75.787 }, goa: { latitude: 15.49, longitude: 73.827 }, lucknow: { latitude: 26.847, longitude: 80.947 },
+  indore: { latitude: 22.719, longitude: 75.858 }, chandigarh: { latitude: 30.734, longitude: 76.779 }, kochi: { latitude: 9.932, longitude: 76.267 }, varanasi: { latitude: 25.318, longitude: 83.01 },
+};
+
+function localDate(date: Date) {
+  const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, "0"); const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function nextWeekendRange() {

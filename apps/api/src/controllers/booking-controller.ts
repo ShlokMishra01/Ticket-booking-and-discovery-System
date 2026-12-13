@@ -37,6 +37,7 @@ export const cancelBooking = asyncHandler(async (request: Request, response: Res
       BOOKING_NOT_FOUND: new HttpError(404, "BOOKING_NOT_FOUND", "The booking could not be found."),
       NOT_CANCELLABLE: new HttpError(409, "BOOKING_NOT_CANCELLABLE", "Only confirmed bookings can be cancelled."),
       EVENT_STARTED: new HttpError(409, "EVENT_STARTED", "A booking cannot be cancelled after the event starts."),
+      TICKET_ALREADY_CHECKED_IN: new HttpError(409, "TICKET_ALREADY_CHECKED_IN", "This booking cannot be cancelled after one of its tickets has been checked in."),
     } as const;
     throw errors[result.reason];
   }

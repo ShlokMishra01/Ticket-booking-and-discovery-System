@@ -27,8 +27,8 @@ export function MapView({ events, selectedCode, focus, onSelect, onBoundsChange 
     if (!containerRef.current) return;
     const map = new MapLibreMap({
       container: containerRef.current,
-      center: [0, 20],
-      zoom: 1.4,
+      center: [78.963, 22.594],
+      zoom: 3.5,
       minZoom: 1,
       style: {
         version: 8,

@@ -20,6 +20,10 @@ export type EventSummary = {
   imageUrl: string | null;
   createdAt: string;
   updatedAt: string;
+  isDemo?: boolean;
+  organizerName?: string;
+  cancellationPolicy?: string;
+  ticketTiers?: Array<{ id: string; name: string; price: string; totalSeats: number; availableSeats: number }>;
 };
 
 export type EventPage = {

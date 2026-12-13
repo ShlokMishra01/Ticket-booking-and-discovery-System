@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Tickora — find your next live experience</title>
+  <desc id="description">A colorful event ticket and map pin on a dark indigo background.</desc>
+  <defs>
+    <linearGradient id="background" x1="120" y1="26" x2="1312" y2="407" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#151633"/>
+      <stop offset="1" stop-color="#28204D"/>
+    </linearGradient>
+    <linearGradient id="ticket" x1="920" y1="108" x2="1200" y2="320" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFB86B"/>
+      <stop offset="1" stop-color="#FF6B79"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="1115" y1="63" x2="1263" y2="219" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B9F2D0"/>
+      <stop offset="1" stop-color="#73D7C2"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" stroke="#FFFFFF" stroke-opacity=".055"/>
+    </pattern>
+  </defs>
+  <rect width="1440" height="420" rx="28" fill="url(#background)"/>
+  <rect width="1440" height="420" rx="28" fill="url(#grid)"/>
+  <circle cx="1280" cy="24" r="205" fill="#7764DD" fill-opacity=".12"/>
+  <circle cx="958" cy="414" r="180" fill="#FF9275" fill-opacity=".09"/>
+  <path d="M0 329C171 275 274 374 445 329s246-94 430-43 288 59 565-17" stroke="#A99AF4" stroke-opacity=".2" stroke-width="2" stroke-dasharray="7 10"/>
+  <circle cx="469" cy="317" r="8" fill="#B9F2D0"/>
+  <circle cx="837" cy="286" r="8" fill="#FFB86B"/>
+  <circle cx="1268" cy="265" r="8" fill="#B9F2D0"/>
+  <g transform="translate(1010 154) rotate(-8)">
+    <rect x="0" y="0" width="252" height="156" rx="22" fill="url(#ticket)"/>
+    <path d="M0 54h252" stroke="#542746" stroke-opacity=".26" stroke-width="2" stroke-dasharray="7 8"/>
+    <circle cx="0" cy="54" r="12" fill="#211D45"/>
+    <circle cx="252" cy="54" r="12" fill="#211D45"/>
+    <path d="M37 87h100M37 104h67" stroke="#542746" stroke-opacity=".7" stroke-width="8" stroke-linecap="round"/>
+    <rect x="177" y="82" width="39" height="39" rx="5" fill="#FFF2DE" fill-opacity=".9"/>
+    <path d="M184 89h10v10h-10zm15 0h10v10h-10zm-15 15h10v10h-10zm15 0h4v4h-4zm7 7h3v3h-3zm-7-7h4v4h-4z" fill="#542746"/>
+  </g>
+  <g transform="translate(1142 46)">
+    <path d="M64 0c-39.8 0-72 32.2-72 72 0 53 72 120 72 120s72-67 72-120c0-39.8-32.2-72-72-72Z" fill="url(#pin)"/>
+    <circle cx="64" cy="70" r="26" fill="#24424E"/>
+    <circle cx="64" cy="70" r="10" fill="#B9F2D0"/>
+  </g>
+  <g transform="translate(84 75)">
+    <rect width="48" height="48" rx="15" fill="#B9F2D0"/>
+    <path d="M10 15h28v7c-4 0-6 2-6 5s2 5 6 5v7H10v-7c4 0 6-2 6-5s-2-5-6-5v-7Z" fill="#222044"/>
+    <path d="M24 17v20" stroke="#B9F2D0" stroke-width="2" stroke-dasharray="3 3"/>
+  </g>
+  <text x="84" y="190" fill="#FFFFFF" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="68" font-weight="750" letter-spacing="-2">Tickora</text>
+  <text x="88" y="237" fill="#C5C5DD" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="23" font-weight="500">Find your next live experience.</text>
+  <rect x="88" y="278" width="226" height="38" rx="19" fill="#FFFFFF" fill-opacity=".1"/>
+  <circle cx="108" cy="297" r="5" fill="#B9F2D0"/>
+  <text x="123" y="303" fill="#E7E4FF" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="650" letter-spacing="1.1">DISCOVER · BOOK · EXPERIENCE</text>
+</svg>

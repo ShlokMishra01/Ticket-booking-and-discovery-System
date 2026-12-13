@@ -27,7 +27,7 @@ export function EventDetailsPage() {
       <div className="breadcrumb"><Link to="/">Discover</Link><span>/</span><span>{event.name}</span></div>
       <section className="detail-hero" aria-label={`${event.name} event image`}>
         {event.imageUrl && <img src={event.imageUrl} alt="" />}
-        <div className="detail-hero-copy"><span className="eyebrow">{event.category} · {event.city}, {event.country}</span><h1>{event.name}</h1><p><MapPin size={15} /> {event.venueName}</p></div>
+        <div className="detail-hero-copy">{event.isDemo && <span className="demo-pill detail-demo-pill">FICTIONAL DEMO EVENT</span>}<span className="eyebrow">{event.category} · {event.city}, {event.country}</span><h1>{event.name}</h1><p><MapPin size={15} /> {event.venueName}</p></div>
       </section>
       <div className="detail-grid">
         <section className="detail-copy">
@@ -39,10 +39,13 @@ export function EventDetailsPage() {
           </div>
           <h2>About this event</h2>
           <p>{event.description}</p>
+          <h2>Hosted by</h2><p>{event.organizerName}{event.isDemo && " · Demonstration only"}</p>
+          {event.ticketTiers && event.ticketTiers.length > 0 && <><h2>Ticket options</h2><div className="detail-tier-list">{event.ticketTiers.map((tier) => <div className="detail-tier-row" key={tier.id}><div><strong>{tier.name}</strong><span>{tier.availableSeats} available</span></div><strong>{Number(tier.price) === 0 ? "Free" : `₹${formatPrice(tier.price)}`}</strong></div>)}</div></>}
+          <h2>Cancellation policy</h2><p>{event.cancellationPolicy}</p>
           <p className="muted">Event code: {event.code}</p>
         </section>
         <aside className="booking-panel">
-          <div className="booking-panel-price">₹{formatPrice(event.ticketPrice)} <small>/ ticket</small></div>
+          <div className="booking-panel-price">{Number(event.ticketPrice) === 0 ? "Free" : `₹${formatPrice(event.ticketPrice)}`} <small>{Number(event.ticketPrice) === 0 ? "entry" : "/ ticket"}</small></div>
           <p className="availability-line">{soldOut ? "This event is sold out." : `${event.availableSeats} tickets currently available.`}</p>
           <button className="button button-amber button-full" type="button" disabled={soldOut || started} onClick={() => setBookingOpen(true)}><Ticket size={16} /> {soldOut ? "Sold out" : started ? "Event started" : "Book tickets"}</button>
           <p className="availability-line" style={{ marginTop: 13, marginBottom: 0 }}>Secure booking · Final total shown before you confirm</p>

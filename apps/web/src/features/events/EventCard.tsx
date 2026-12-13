@@ -29,6 +29,7 @@ export function EventCard({ event, onSelect, onBook }: EventCardProps) {
           <span className={`art-wash art-${slug(event.category)}`} aria-hidden="true" />
         )}
         <span className="category-pill">{event.category}</span>
+        {event.isDemo && <span className="demo-pill">DEMO</span>}
         <span className="art-location"><MapPin size={13} /> {event.city}</span>
       </button>
       <div className="event-card-body">
@@ -38,7 +39,7 @@ export function EventCard({ event, onSelect, onBook }: EventCardProps) {
         </Link>
         <p className="event-card-venue"><MapPin size={14} /> {event.venueName} · {event.city}</p>
         <div className="event-card-footer">
-          <span className="event-price">₹{formatPrice(event.ticketPrice)} <small>/ ticket</small></span>
+          <span className="event-price">{Number(event.ticketPrice) === 0 ? "Free" : `₹${formatPrice(event.ticketPrice)}`} <small>{Number(event.ticketPrice) === 0 ? "entry" : "/ ticket"}</small></span>
           <button
             type="button"
             className="button button-compact button-primary"
