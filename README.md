@@ -116,8 +116,8 @@ Failed or cancelled demo payments issue no tickets and reserve no inventory. The
 | `DATABASE_URL` | PostgreSQL connection string |
 | `JWT_SECRET` | Secret used for signing authentication tokens (minimum 32 characters) |
 | `JWT_EXPIRES_IN` | Token lifetime; defaults to `1h` |
-| `PORT` | API port; this project uses `4001` for the local Vite proxy |
-| `CLIENT_ORIGIN` | Allowed web origin; defaults to `http://localhost:5180` |
+| `PORT` | API port; `.env.example` sets `4001` for the local Vite proxy (code fallback: `4000`) |
+| `CLIENT_ORIGIN` | Allowed web origin; `.env.example` sets `http://localhost:5180` (code fallback: `http://localhost:5173`) |
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | Account created by `npm run db:seed` |
 | `DEMO_PAYMENTS_ENABLED` | Demo-payment toggle for production; payment flows are enabled in non-production environments |
 
