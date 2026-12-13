@@ -1,0 +1,9 @@
+{
+  "name": "TICKORA — India Event Discovery & Ticketing",
+  "short_name": "TICKORA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f3ef",
+  "theme_color": "#101b2b",
+  "icons": []
+}

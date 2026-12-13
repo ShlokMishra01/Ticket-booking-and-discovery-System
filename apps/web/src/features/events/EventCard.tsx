@@ -42,11 +42,14 @@ export function EventCard({
         onClick={() => onSelect(event)}
         aria-label={`Show ${event.name} on map`}
       >
-        {event.imageUrl && !imgFailed ? (
-          <img src={event.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} />
-        ) : (
-          <span className={`art-wash art-${slug(event.category)}`} aria-hidden="true" />
-        )}
+        <img
+          src={`/api/media/poster/${encodeURIComponent(event.id)}?w=400`}
+          alt=""
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          style={imgFailed ? { display: "none" } : undefined}
+        />
+        {imgFailed && <span className={`art-wash art-${slug(event.category)}`} aria-hidden="true" />}
         <span className="category-pill">{event.category}</span>
         {event.isDemo && <span className="demo-pill">DEMO</span>}
         {isExternal && <span className="source-pill">REAL EVENT</span>}

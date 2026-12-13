@@ -148,6 +148,16 @@ Demo payments are not a substitute for a payment provider. In production, the AP
 
 ## How Tickora works
 
+```mermaid
+flowchart LR
+  User["React + MapLibre UI"] -->|Discover / SSE Chat| API["Express 5 API"]
+  API -->|SQL + FTS + pg_trgm + Embeddings| DB["PostgreSQL 16"]
+  API -->|Media WebP/SVG| Media["Sharp Poster Proxy + Disk Cache"]
+  API -->|Failover Router| LLM["Groq / Gemini / OpenRouter / NVIDIA / Ollama"]
+  Scheduler["30m Ingestion Scheduler"] -->|JSON-LD / ICS / RSS / API| Sources["Public Indian Sources + Nominatim"]
+  Sources --> DB
+```
+
 ### Booking and ticket lifecycle
 
 The API validates the selected event and ticket tier, then processes the simulated payment and booking in a database transaction. Successful checkouts atomically update inventory and issue one unique, random ticket token per ticket. Failed and cancelled checkouts do not decrement inventory or issue tickets. Idempotency keys protect payment requests against accidental duplicate submissions.

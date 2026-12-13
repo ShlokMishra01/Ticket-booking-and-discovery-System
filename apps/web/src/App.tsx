@@ -6,6 +6,7 @@ import { AuthPage } from "./features/auth/AuthPage.js";
 import { MyBookingsPage } from "./features/bookings/MyBookingsPage.js";
 import { DiscoverPage } from "./features/events/DiscoverPage.js";
 import { EventDetailsPage } from "./features/events/EventDetailsPage.js";
+import { SubmitEventPage } from "./features/events/SubmitEventPage.js";
 import { ProfilePage } from "./features/profile/ProfilePage.js";
 
 export function App() {
@@ -13,6 +14,9 @@ export function App() {
     <Route element={<AppLayout />}>
       <Route index element={<DiscoverPage />} />
       <Route path="map" element={<DiscoverPage />} />
+      <Route path="city/:cityName" element={<DiscoverPage />} />
+      <Route path="category/:categoryName" element={<DiscoverPage />} />
+      <Route path="submit" element={<SubmitEventPage />} />
       <Route path="events/:code" element={<EventDetailsPage />} />
       <Route path="login" element={<AuthPage mode="login" />} />
       <Route path="register" element={<AuthPage mode="register" />} />

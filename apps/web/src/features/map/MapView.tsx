@@ -83,10 +83,19 @@ export function MapView({ events, selectedCode, focus, onSelect, onBoundsChange 
         source: sourceId,
         filter: ["!", ["has", "point_count"]],
         paint: {
-          "circle-color": "#18283b",
-          "circle-radius": ["case", ["==", ["get", "code"], selectedCode ?? ""], 10, 7],
+          "circle-color": [
+            "match",
+            ["get", "category"],
+            "concert", "#d95d39",
+            "conference", "#1d6fa5",
+            "theatre", "#7a3b69",
+            "comedy", "#d98a2b",
+            "sports", "#237a57",
+            "#18283b",
+          ],
+          "circle-radius": ["case", ["==", ["get", "code"], selectedCode ?? ""], 11, 7.5],
           "circle-stroke-width": 2,
-          "circle-stroke-color": "#f5b777",
+          "circle-stroke-color": "#fff8ef",
         },
       });
       map.on("click", "event-clusters", (event: MapLayerMouseEvent) => {

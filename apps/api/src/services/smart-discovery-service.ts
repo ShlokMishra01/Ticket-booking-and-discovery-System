@@ -50,16 +50,16 @@ const CITY_ALIASES: Record<string, string> = {
 };
 
 const CATEGORY_MAP: Array<{ pattern: RegExp; category: string }> = [
-  { pattern: /\b(concert|music|live music|gig|jazz|indie|acoustic|band|singer|sarangi|piano)\b/i, category: "concert" },
-  { pattern: /\b(comedy|standup|stand-up|laugh|improv|comic)\b/i, category: "comedy" },
-  { pattern: /\b(theatre|theater|play|drama|stage|natak)\b/i, category: "theatre" },
-  { pattern: /\b(film|cinema|movie|screening|documentary)\b/i, category: "film" },
-  { pattern: /\b(tech|ai|ml|cloud|aws|developer|coding|hackathon|startup|conference|summit|meetup|software|data)\b/i, category: "conference" },
-  { pattern: /\b(art|exhibition|gallery|museum|painting|design)\b/i, category: "exhibition" },
-  { pattern: /\b(cultural|talk|lecture|literature|book|history|heritage|poetry)\b/i, category: "cultural" },
-  { pattern: /\b(sports|cricket|football|run|marathon|fitness|match)\b/i, category: "sports" },
-  { pattern: /\b(festival|carnival|utsav|jatre)\b/i, category: "festival" },
-  { pattern: /\b(workshop|bootcamp|class|training|learn)\b/i, category: "workshop" },
+  { pattern: /\b(concerts?|music|live music|gigs?|jazz|indie|acoustic|bands?|singer|sarangi|piano)\b/i, category: "concert" },
+  { pattern: /\b(comedy|standup|stand-up|laugh|improv|comics?)\b/i, category: "comedy" },
+  { pattern: /\b(theatre|theater|plays?|drama|stage|natak)\b/i, category: "theatre" },
+  { pattern: /\b(films?|cinema|movies?|screenings?|documentar(?:y|ies))\b/i, category: "film" },
+  { pattern: /\b(tech|ai|ml|cloud|aws|developer|coding|hackathons?|startups?|conferences?|summits?|meetups?|software|data)\b/i, category: "conference" },
+  { pattern: /\b(art|exhibitions?|galler(?:y|ies)|museums?|painting|design)\b/i, category: "exhibition" },
+  { pattern: /\b(cultural|talks?|lectures?|literature|books?|history|heritage|poetry)\b/i, category: "cultural" },
+  { pattern: /\b(sports?|cricket|football|runs?|marathons?|fitness|match(?:es)?)\b/i, category: "sports" },
+  { pattern: /\b(festivals?|carnivals?|utsav|jatre)\b/i, category: "festival" },
+  { pattern: /\b(workshops?|bootcamps?|class(?:es)?|training|learn)\b/i, category: "workshop" },
   { pattern: /\b(food|dining|culinary|tasting|street food)\b/i, category: "food" },
   { pattern: /\b(family|kids|children)\b/i, category: "family" },
   { pattern: /\b(wellness|yoga|meditation|breath)\b/i, category: "wellness" },
@@ -161,7 +161,7 @@ export function parseNaturalLanguageQuery(rawQuery: string, previous?: Discovery
   } else if (rupeeMatch) {
     next.freeOnly = false;
     next.maxPrice = Number(rupeeMatch[1]!.replaceAll(",", ""));
-  } else if (/\b(cheap|budget-friendly|affordable)\b/i.test(lower)) {
+  } else if (/\b(cheap|budget-friendly|budget|affordable)\b/i.test(lower)) {
     next.freeOnly = false;
     next.maxPrice = 1000;
   }

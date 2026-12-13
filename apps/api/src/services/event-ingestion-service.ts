@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 import { EventSourceKind, EventSourceType, EventStatus, EventVerificationStatus, Prisma, VenueLayoutType } from "@prisma/client";
 import * as cheerio from "cheerio";
 import { prisma } from "../db/prisma.js";
+import { apiCache } from "../lib/cache.js";
+import { eventStreamEmitter } from "../controllers/features-controller.js";
+import { computeEventFingerprint } from "./event-adapters.js";
+import { syncEventEmbeddings } from "./embedding-service.js";
 import { HttpError } from "../shared/http-error.js";
 
 export type NormalizedExternalEvent = {
@@ -461,11 +465,15 @@ export async function ingestNormalizedEvents(sourceId: string, normalized: Norma
 
   for (const item of upcoming) {
     const code = `EXT-${createHash("sha256").update(`${sourceId}:${item.externalId}`).digest("hex").slice(0, 12).toUpperCase()}`;
+    const fingerprint = computeEventFingerprint(item.name, item.startsAt, item.venueName || item.city);
     const nextStatus = item.isCancelled ? EventStatus.CANCELLED : EventStatus.PUBLISHED;
-    await prisma.event.upsert({
+    const saved = await prisma.event.upsert({
       where: { sourceId_externalId: { sourceId, externalId: item.externalId } },
       create: {
         code,
+        fingerprint,
+        posterUrl: item.imageUrl ?? null,
+        posterSource: item.imageUrl ? item.organizerName : null,
         name: item.name,
         description: item.description,
         category: item.category,
@@ -504,6 +512,8 @@ export async function ingestNormalizedEvents(sourceId: string, normalized: Norma
         lastVerifiedAt: now,
       },
       update: {
+        fingerprint,
+        posterUrl: item.imageUrl ?? null,
         name: item.name,
         description: item.description,
         category: item.category,
@@ -534,6 +544,12 @@ export async function ingestNormalizedEvents(sourceId: string, normalized: Norma
       },
     });
     imported += 1;
+    void syncEventEmbeddings(saved.id).catch(() => {});
+  }
+
+  apiCache.delete("event-stats");
+  if (imported > 0) {
+    eventStreamEmitter.emit("ingested", { count: imported, sourceId });
   }
 
   await prisma.eventSource.update({

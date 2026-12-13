@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowUpRight,
   Bookmark,
@@ -60,13 +60,16 @@ const QUICK_CATEGORIES = [
 
 export function DiscoverPage() {
   const now = useNow();
+  const queryClient = useQueryClient();
+  const { cityName: routeCity, categoryName: routeCategory } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const isWeekend = searchParams.get("weekend") === "1";
   const [query, setQuery] = useState("");
   const [venue, setVenue] = useState("");
-  const [city, setCity] = useState("");
-  const [category, setCategory] = useState("");
+  const [city, setCity] = useState(routeCity ?? "");
+  const [category, setCategory] = useState(routeCategory ?? "");
+  const [liveToast, setLiveToast] = useState("");
   const [sourceType, setSourceType] = useState<"" | "DEMO" | "EXTERNAL" | "INTERNAL">("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
@@ -143,12 +146,41 @@ export function DiscoverPage() {
     staleTime: 60_000,
   });
 
+  const statsQuery = useQuery({
+    queryKey: ["events", "stats"],
+    queryFn: () => apiFetch<{ data: { totalUpcoming: number; externalUpcoming: number; demoUpcoming: number; cities: Array<{ city: string; count: number }> } }>("/events/stats"),
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (routeCity) setCity(routeCity);
+  }, [routeCity]);
+
+  useEffect(() => {
+    if (routeCategory) setCategory(routeCategory);
+  }, [routeCategory]);
+
+  useEffect(() => {
+    if (typeof EventSource === "undefined") return;
+    const es = new EventSource("/api/events/stream");
+    es.addEventListener("new_events", (ev) => {
+      try {
+        const data = JSON.parse((ev as MessageEvent).data) as { count: number };
+        setLiveToast(`${data.count} new upcoming events just added`);
+        void queryClient.invalidateQueries({ queryKey: ["events"] });
+      } catch {}
+    });
+    return () => es.close();
+  }, [queryClient]);
+
   const baseEvents = eventsQuery.data?.pages.flatMap((page) => page.data) ?? [];
   const events = useMemo(() => {
     const list = smartResults ?? baseEvents;
     return showSavedOnly ? list.filter((e) => savedIds.includes(e.id)) : list;
   }, [smartResults, baseEvents, showSavedOnly, savedIds]);
-  const resultTotal = smartResults ? smartResults.length : (eventsQuery.data?.pages[0]?.pagination.total ?? 0);
+  const resultTotal = smartResults
+    ? smartResults.length
+    : (eventsQuery.data?.pages[0]?.pagination.total ?? statsQuery.data?.data.totalUpcoming ?? 0);
   const featuredExternal = useMemo(() => {
     const items = featuredExternalQuery.data?.data ?? [];
     // Prioritize events with images for the hero spotlight strip
@@ -294,6 +326,13 @@ export function DiscoverPage() {
 
   return (
     <>
+      {liveToast && (
+        <div className="live-toast" role="status">
+          <span>{liveToast}</span>
+          <button type="button" className="icon-button" aria-label="Dismiss notification" onClick={() => setLiveToast("")}><X size={13} /></button>
+        </div>
+      )}
+
       <section className="discovery-hero" aria-label="TICKORA event discovery">
         <div className="discovery-hero-copy">
           <div className="hero-badge-row">
@@ -425,15 +464,14 @@ export function DiscoverPage() {
             {featuredExternal.map((item) => (
               <article className="featured-card" key={item.id}>
                 <Link className="featured-media" to={`/events/${encodeURIComponent(item.code)}`}>
-                  {item.imageUrl && !failedImages[item.id] ? (
-                    <img
-                      src={item.imageUrl}
-                      alt=""
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      onError={() => setFailedImages((prev) => ({ ...prev, [item.id]: true }))}
-                    />
-                  ) : (
+                  <img
+                    src={`/api/media/poster/${encodeURIComponent(item.id)}?w=400`}
+                    alt=""
+                    loading="lazy"
+                    onError={() => setFailedImages((prev) => ({ ...prev, [item.id]: true }))}
+                    style={failedImages[item.id] ? { display: "none" } : undefined}
+                  />
+                  {failedImages[item.id] && (
                     <span className={`art-wash art-${item.category.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} />
                   )}
                   <span className="source-pill">REAL EVENT</span>
@@ -549,6 +587,18 @@ export function DiscoverPage() {
                   <span className="empty-icon"><CalendarDays size={24} /></span>
                   <h2>No events here yet</h2>
                   <p>Try another city or widen your date and price filters. New events will appear here when they’re published.</p>
+                  {statsQuery.data?.data.cities && statsQuery.data.data.cities.length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center", marginTop: 12 }}>
+                      {statsQuery.data.data.cities.slice(0, 5).map((c) => (
+                        <button key={c.city} type="button" className="city-pill" onClick={() => selectCity(c.city)}>
+                          {c.city} ({c.count})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <button type="button" className="button button-primary button-compact" style={{ marginTop: 14 }} onClick={clearAllFilters}>
+                    Reset all filters
+                  </button>
                 </div>
               )
             )}

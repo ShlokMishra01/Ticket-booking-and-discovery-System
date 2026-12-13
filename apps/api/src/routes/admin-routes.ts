@@ -11,11 +11,15 @@ import {
   syncEventSourceNow,
   updateEventSource,
 } from "../controllers/discovery-controller.js";
+import { getLlmStatus, listSubmissions, moderateSubmission } from "../controllers/features-controller.js";
 
 export const adminRoutes = Router();
 adminRoutes.use(authenticate, requireAdmin);
 adminRoutes.get("/events", searchAdminEvents);
 adminRoutes.get("/analytics", getAdminAnalytics);
+adminRoutes.get("/llm-status", getLlmStatus);
+adminRoutes.get("/submissions", listSubmissions);
+adminRoutes.post("/submissions/:id/moderate", moderateSubmission);
 adminRoutes.get("/sources", listEventSources);
 adminRoutes.post("/sources", createEventSource);
 adminRoutes.post("/sources/sync-all", syncAllEventSourcesNow);

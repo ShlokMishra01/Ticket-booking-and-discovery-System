@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { CalendarDays, Clock3, ExternalLink, MapPin, Ticket, Users } from "lucide-react";
+import { CalendarDays, CalendarPlus, Clock3, CloudSun, ExternalLink, MapPin, Share2, Ticket, Users } from "lucide-react";
 import { apiFetch, jsonBody } from "../../lib/api.js";
 import type { EventSummary } from "../../types/event.js";
 import { BookingDialog } from "./BookingDialog.js";
@@ -28,6 +28,18 @@ export function EventDetailsPage() {
   });
 
   const event = query.data?.data;
+
+  const weatherQuery = useQuery({
+    queryKey: ["event-weather", event?.id],
+    queryFn: () => apiFetch<{ data: { available: boolean; maxTempC?: number; minTempC?: number; rainChancePercent?: number; summary?: string } }>(`/events/${event!.id}/weather`),
+    enabled: Boolean(event?.id),
+  });
+
+  const relatedQuery = useQuery({
+    queryKey: ["event-related", event?.id],
+    queryFn: () => apiFetch<{ data: EventSummary[] }>(`/events/${event!.id}/related`),
+    enabled: Boolean(event?.id),
+  });
   const isExternal = event?.sourceType === "EXTERNAL";
   const soldOut = Boolean(event && !isExternal && event.availableSeats < 1);
 
@@ -67,8 +79,8 @@ export function EventDetailsPage() {
     <div className="detail-page">
       <div className="breadcrumb"><Link to="/">Discover</Link><span>/</span><span>{event.name}</span></div>
       <section className="detail-hero" aria-label={`${event.name} event image`}>
-        {event.imageUrl && !imgFailed && (
-          <img src={event.imageUrl} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} />
+        {!imgFailed && (
+          <img src={`/api/media/poster/${encodeURIComponent(event.id)}?w=1200`} alt="" onError={() => setImgFailed(true)} />
         )}
         <div className="detail-hero-copy">
           {event.isDemo && <span className="demo-pill detail-demo-pill">FICTIONAL DEMO EVENT</span>}
@@ -122,7 +134,47 @@ export function EventDetailsPage() {
           )}
           <h2>Cancellation policy</h2>
           <p>{event.cancellationPolicy}</p>
-          <p className="muted">Event code: {event.code}</p>
+          {weatherQuery.data?.data.available && (
+            <div className="weather-strip" role="note">
+              <CloudSun size={18} />
+              <div>
+                <strong>Expected weather: {weatherQuery.data.data.summary}</strong>
+                <span>
+                  {weatherQuery.data.data.minTempC}°C – {weatherQuery.data.data.maxTempC}°C · {weatherQuery.data.data.rainChancePercent}% rain chance (via Open-Meteo)
+                </span>
+              </div>
+            </div>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+            <a className="button button-quiet button-compact" href={`/api/events/${encodeURIComponent(event.id)}/ics`}>
+              <CalendarPlus size={14} /> Add to calendar (.ics)
+            </a>
+            <button
+              type="button"
+              className="button button-quiet button-compact"
+              onClick={() => {
+                if (navigator.share) void navigator.share({ title: event.name, url: window.location.href });
+                else void navigator.clipboard?.writeText(window.location.href);
+              }}
+            >
+              <Share2 size={14} /> Share event
+            </button>
+          </div>
+          {relatedQuery.data?.data && relatedQuery.data.data.length > 0 && (
+            <div style={{ marginTop: 26 }}>
+              <h2>Similar upcoming events</h2>
+              <div className="alternatives-grid">
+                {relatedQuery.data.data.map((rel) => (
+                  <Link key={rel.id} to={`/events/${encodeURIComponent(rel.code)}`} className="compare-col">
+                    <strong>{rel.name}</strong>
+                    <span>{rel.venueName} · {rel.city}</span>
+                    <span>{formatDate(new Date(rel.startsAt), rel.timezone)}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+          <p className="muted" style={{ marginTop: 16 }}>Event code: {event.code}</p>
         </section>
 
         <aside className="booking-panel">
