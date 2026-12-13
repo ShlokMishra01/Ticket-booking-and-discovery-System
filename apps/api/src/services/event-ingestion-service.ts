@@ -7,6 +7,11 @@ import { HttpError } from "../shared/http-error.js";
 export type NormalizedExternalEvent = {
   externalId: string;
   externalUrl: string;
+  ticketUrl: string | null;
+  locality: string | null;
+  externalPriceMax: number | null;
+  ticketOptions: Array<{ name: string; price: number | null; currency: string }> | null;
+  seatingPreviewLayout: VenueLayoutType;
   name: string;
   description: string;
   category: string;
@@ -113,8 +118,8 @@ function normalizeJsonLdObject(item: Record<string, unknown>, source: SourceDefa
   const location = (item.location && typeof item.location === "object" ? item.location : {}) as Record<string, unknown>;
   const address = (location.address && typeof location.address === "object" ? location.address : {}) as Record<string, unknown>;
   const geo = (location.geo && typeof location.geo === "object" ? location.geo : {}) as Record<string, unknown>;
-  const offers = Array.isArray(item.offers) ? item.offers[0] : item.offers;
-  const offerObj = (offers && typeof offers === "object" ? offers : {}) as Record<string, unknown>;
+  const offersList = Array.isArray(item.offers) ? item.offers : item.offers ? [item.offers] : [];
+  const offerObj = (offersList[0] && typeof offersList[0] === "object" ? offersList[0] : {}) as Record<string, unknown>;
   const organizerObj = (item.organizer && typeof item.organizer === "object" ? item.organizer : {}) as Record<string, unknown>;
 
   const externalUrl = typeof item.url === "string" && item.url.startsWith("http")
@@ -122,6 +127,10 @@ function normalizeJsonLdObject(item: Record<string, unknown>, source: SourceDefa
     : typeof offerObj.url === "string" && offerObj.url.startsWith("http")
       ? offerObj.url
       : source.url;
+
+  const ticketUrl = typeof offerObj.url === "string" && offerObj.url.startsWith("http")
+    ? offerObj.url
+    : externalUrl;
 
   const externalId = typeof item["@id"] === "string"
     ? item["@id"]
@@ -131,8 +140,20 @@ function normalizeJsonLdObject(item: Record<string, unknown>, source: SourceDefa
 
   const hasExplicitPrice = offerObj.price !== undefined && offerObj.price !== null && String(offerObj.price).trim() !== "";
   const rawPrice = hasExplicitPrice ? Number(offerObj.price) : 0;
+  const rawHighPrice = offerObj.highPrice !== undefined ? Number(offerObj.highPrice) : NaN;
   const priceKnown = hasExplicitPrice && Number.isFinite(rawPrice) && rawPrice >= 0;
   const ticketPrice = priceKnown ? rawPrice : 0;
+  const externalPriceMax = Number.isFinite(rawHighPrice) && rawHighPrice >= ticketPrice ? rawHighPrice : null;
+  const ticketOptions = offersList
+    .filter((o): o is Record<string, unknown> => Boolean(o && typeof o === "object"))
+    .map((o) => {
+      const p = o.price !== undefined && o.price !== null && String(o.price).trim() !== "" ? Number(o.price) : NaN;
+      return {
+        name: typeof o.name === "string" && o.name.trim() ? o.name.trim() : "General Admission",
+        price: Number.isFinite(p) && p >= 0 ? p : null,
+        currency: typeof o.priceCurrency === "string" ? o.priceCurrency : "INR",
+      };
+    });
 
   const imageUrl = typeof item.image === "string"
     ? item.image
@@ -161,15 +182,23 @@ function normalizeJsonLdObject(item: Record<string, unknown>, source: SourceDefa
   const rawCity = (typeof address.addressLocality === "string" && address.addressLocality.trim()) || source.defaultCity || "India";
   const city = normalizeCityName(rawCity);
 
+  const category = inferCategory(name, String(item["@type"] ?? ""));
+  const venueName = (typeof location.name === "string" && decodeHtmlEntities(location.name.trim())) || `${city} Venue`;
+  const locality = (typeof address.addressLocality === "string" && address.addressLocality.trim()) || city;
+
   return {
     externalId: externalId.slice(0, 250),
     externalUrl: externalUrl.slice(0, 790),
+    ticketUrl: ticketUrl.slice(0, 790),
+    locality: locality.slice(0, 120),
+    externalPriceMax,
+    ticketOptions: ticketOptions.length > 0 ? ticketOptions : null,
+    seatingPreviewLayout: inferPreviewLayout(venueName, category),
     name: name.slice(0, 180),
     description: (typeof item.description === "string" && decodeHtmlEntities(item.description.trim()))
       || `Public event listed via ${source.name}.`,
-    category: inferCategory(name, String(item["@type"] ?? "")),
-    venueName: (typeof location.name === "string" && decodeHtmlEntities(location.name.trim()))
-      || (city === "Online" ? "Online Event" : `${city} Venue`),
+    category,
+    venueName,
     venueAddress: (typeof address.streetAddress === "string" && decodeHtmlEntities(address.streetAddress.trim()))
       || (typeof location.address === "string" ? decodeHtmlEntities(location.address) : "")
       || city,
@@ -257,13 +286,21 @@ function normalizeIcsObject(
 
   const hasVerifiedCoordinates = source.defaultLatitude !== null && source.defaultLongitude !== null;
 
+  const category = inferCategory(name, get("CATEGORIES")?.value ?? "");
+  const venueName = (location || source.defaultCity || "External Venue").slice(0, 180);
+
   return {
     externalId: externalId.slice(0, 250),
     externalUrl: externalUrl.slice(0, 790),
+    ticketUrl: externalUrl.slice(0, 790),
+    locality: source.defaultCity ?? null,
+    externalPriceMax: null,
+    ticketOptions: null,
+    seatingPreviewLayout: inferPreviewLayout(venueName, category),
     name: decodeHtmlEntities(name).slice(0, 180),
     description: decodeHtmlEntities(description),
-    category: inferCategory(name, get("CATEGORIES")?.value ?? ""),
-    venueName: (location || source.defaultCity || "External Venue").slice(0, 180),
+    category,
+    venueName,
     venueAddress: (location || source.defaultCity || "See official source").slice(0, 300),
     city: source.defaultCity || "India",
     country: source.defaultCountry || "India",
@@ -296,12 +333,18 @@ export function parseRssEvents(xmlText: string, source: SourceDefaults): Normali
     const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
     const guid = node.find("guid, id").first().text().trim() || stableId(`${source.slug}:${name}:${startsAt.toISOString()}`);
 
+    const category = inferCategory(name, "");
     events.push({
       externalId: guid.slice(0, 250),
       externalUrl: (link.startsWith("http") ? link : source.url).slice(0, 790),
+      ticketUrl: (link.startsWith("http") ? link : source.url).slice(0, 790),
+      locality: source.defaultCity ?? null,
+      externalPriceMax: null,
+      ticketOptions: null,
+      seatingPreviewLayout: inferPreviewLayout(source.defaultCity ?? "", category),
       name: decodeHtmlEntities(name).slice(0, 180),
       description: decodeHtmlEntities(description) || `External feed event from ${source.name}.`,
-      category: inferCategory(name, ""),
+      category,
       venueName: source.defaultCity ? `${source.defaultCity} Venue` : "External Venue",
       venueAddress: source.defaultCity || "See official source",
       city: source.defaultCity || "India",
@@ -378,13 +421,21 @@ export function parseApiJsonEvents(payload: unknown, source: SourceDefaults): No
     const rawCity = String(item.city ?? venueObj.city ?? source.defaultCity ?? "India").trim();
     const city = normalizeCityName(rawCity);
 
+    const category = inferCategory(name, catName);
+    const venueName = decodeHtmlEntities(String(item.venueName ?? venueObj.venue ?? (typeof item.venue === "string" ? item.venue : "") ?? source.defaultCity ?? "External Venue")).slice(0, 180);
+
     events.push({
       externalId: externalId.slice(0, 250),
       externalUrl: externalUrl.slice(0, 790),
+      ticketUrl: externalUrl.slice(0, 790),
+      locality: city.slice(0, 120),
+      externalPriceMax: null,
+      ticketOptions: null,
+      seatingPreviewLayout: inferPreviewLayout(venueName, category),
       name: name.slice(0, 180),
       description: decodeHtmlEntities(rawDesc) || `Public event from ${source.name}.`,
-      category: inferCategory(name, catName),
-      venueName: decodeHtmlEntities(String(item.venueName ?? venueObj.venue ?? (typeof item.venue === "string" ? item.venue : "") ?? source.defaultCity ?? "External Venue")).slice(0, 180),
+      category,
+      venueName,
       venueAddress: decodeHtmlEntities(String(item.venueAddress ?? venueObj.address ?? item.address ?? source.defaultCity ?? "See official source")).slice(0, 300),
       city: city.slice(0, 100),
       country: String(item.country ?? venueObj.country ?? source.defaultCountry ?? "India").slice(0, 100),
@@ -429,7 +480,12 @@ export async function ingestNormalizedEvents(sourceId: string, normalized: Norma
         startsAt: item.startsAt,
         endsAt: item.endsAt,
         ticketPrice: new Prisma.Decimal(item.ticketPrice.toFixed(2)),
+        priceMax: item.externalPriceMax !== null ? new Prisma.Decimal(item.externalPriceMax.toFixed(2)) : null,
         priceKnown: item.priceKnown,
+        isPriceEstimated: false,
+        ticketOptions: item.ticketOptions ?? Prisma.JsonNull,
+        seatingPreviewLayout: item.seatingPreviewLayout,
+        locality: item.locality,
         totalSeats: 0,
         availableSeats: 0,
         status: nextStatus,
@@ -441,6 +497,7 @@ export async function ingestNormalizedEvents(sourceId: string, normalized: Norma
         sourceId,
         externalId: item.externalId,
         externalUrl: item.externalUrl,
+        ticketUrl: item.ticketUrl,
         verificationStatus: EventVerificationStatus.VERIFIED,
         venueLayoutType: VenueLayoutType.GENERAL_ADMISSION,
         lastSeenAt: now,
@@ -461,11 +518,16 @@ export async function ingestNormalizedEvents(sourceId: string, normalized: Norma
         startsAt: item.startsAt,
         endsAt: item.endsAt,
         ticketPrice: new Prisma.Decimal(item.ticketPrice.toFixed(2)),
+        priceMax: item.externalPriceMax !== null ? new Prisma.Decimal(item.externalPriceMax.toFixed(2)) : null,
         priceKnown: item.priceKnown,
+        ticketOptions: item.ticketOptions ?? Prisma.JsonNull,
+        seatingPreviewLayout: item.seatingPreviewLayout,
+        locality: item.locality,
         status: nextStatus,
         imageUrl: item.imageUrl ?? null,
         organizerName: item.organizerName,
         externalUrl: item.externalUrl,
+        ticketUrl: item.ticketUrl,
         verificationStatus: EventVerificationStatus.VERIFIED,
         lastSeenAt: now,
         lastVerifiedAt: now,
@@ -632,6 +694,34 @@ function normalizeCityName(raw: string): string {
   if (lower === "new delhi" || lower === "delhi") return "Delhi";
   if (lower === "bombay" || lower === "mumbai") return "Mumbai";
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function inferPreviewLayout(venueName: string, category: string): VenueLayoutType {
+  const text = `${venueName} ${category}`.toLowerCase();
+  if (/cinema|pvr|inox|screen|film|movie/.test(text)) return VenueLayoutType.CINEMA;
+  if (/stadium|arena|ground|sports/.test(text)) return VenueLayoutType.STADIUM;
+  if (/theatre|theater|playhouse|stage/.test(text)) return VenueLayoutType.THEATRE;
+  if (/concert|music|amphitheatre|festival/.test(text)) return VenueLayoutType.CONCERT;
+  if (/auditorium|centre|center|institute|hall|conference|meetup/.test(text)) return VenueLayoutType.AUDITORIUM;
+  return VenueLayoutType.GENERAL_ADMISSION;
+}
+
+export async function triggerBackgroundRefreshIfStale(city?: string) {
+  if (process.env.NODE_ENV === "test") return;
+  const staleCutoff = new Date(Date.now() - 30 * 60 * 1000);
+  const staleSources = await prisma.eventSource.findMany({
+    where: {
+      enabled: true,
+      ...(city ? { defaultCity: { equals: city, mode: "insensitive" } } : {}),
+      OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: staleCutoff } }],
+    },
+    select: { id: true },
+    take: 3,
+  });
+  if (staleSources.length === 0) return;
+  setImmediate(() => {
+    void Promise.allSettled(staleSources.map((s) => syncEventSourceWithRetry(s.id, 1)));
+  });
 }
 
 function inferCategory(name: string, rawCategory: string): string {

@@ -78,12 +78,31 @@ export async function getSeatMap(eventId: string, userId?: string) {
     await expireStaleHolds(tx, eventId, now);
 
     if (event.sourceType === EventSourceType.EXTERNAL) {
+      const previewLayout = event.seatingPreviewLayout ?? VenueLayoutType.AUDITORIUM;
+      const previewSpecs = previewLayout === VenueLayoutType.GENERAL_ADMISSION
+        ? []
+        : generateVenueSeats(previewLayout, event.ticketPrice, event.ticketTiers);
       return {
         eventId: event.id,
         sourceType: event.sourceType,
         externalUrl: event.externalUrl,
-        layoutType: event.venueLayoutType,
-        seats: [],
+        ticketUrl: event.ticketUrl,
+        layoutType: previewLayout,
+        isPreviewOnly: true,
+        seats: previewSpecs.map((spec, index) => ({
+          id: `preview-${event.id}-${index}`,
+          section: spec.section,
+          rowLabel: spec.rowLabel,
+          seatNumber: spec.seatNumber,
+          label: spec.label,
+          x: spec.x,
+          y: spec.y,
+          price: spec.price.toFixed(2),
+          ticketTierId: null,
+          status: "AVAILABLE" as const,
+          holdId: null,
+          holdExpiresAt: null,
+        })),
         myHolds: [],
       };
     }
@@ -103,7 +122,9 @@ export async function getSeatMap(eventId: string, userId?: string) {
       eventId: event.id,
       sourceType: event.sourceType,
       externalUrl: event.externalUrl,
+      ticketUrl: event.ticketUrl,
       layoutType: event.venueLayoutType,
+      isPreviewOnly: false,
       seats: seats.map((seat) => {
         const hold = holdBySeat.get(seat.id);
         const heldByMe = Boolean(userId && hold && hold.userId === userId);

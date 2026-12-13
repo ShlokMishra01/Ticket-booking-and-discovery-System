@@ -8,6 +8,7 @@ type SeatMapSelectorProps = {
   selectedSeatIds: string[];
   onToggleSeat: (seat: SeatItem) => void;
   holdExpiresAt?: string | null;
+  previewMode?: boolean;
 };
 
 /**
@@ -21,6 +22,7 @@ export function SeatMapSelector({
   selectedSeatIds,
   onToggleSeat,
   holdExpiresAt,
+  previewMode = false,
 }: SeatMapSelectorProps) {
   const [zoom, setZoom] = useState(1);
   const [sectionFilter, setSectionFilter] = useState<string>("ALL");
@@ -88,7 +90,13 @@ export function SeatMapSelector({
         </div>
       </div>
 
-      {remainingSeconds !== null && remainingSeconds > 0 && (
+      {previewMode && (
+        <div className="seatmap-preview-banner" role="note">
+          INDICATIVE SEATING PREVIEW — Live seat availability &amp; final prices are confirmed on the official provider.
+        </div>
+      )}
+
+      {!previewMode && remainingSeconds !== null && remainingSeconds > 0 && (
         <div className="seatmap-hold-banner" role="status">
           Seats held for {String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:{String(remainingSeconds % 60).padStart(2, "0")}
         </div>
@@ -158,8 +166,10 @@ export function SeatMapSelector({
         </div>
         <div className="seatmap-hover-info" aria-live="polite">
           {hovered
-            ? `${hovered.section} · ${hovered.label} · ₹${Number(hovered.price).toLocaleString("en-IN")}`
-            : "Click or focus a seat to inspect price"}
+            ? previewMode
+              ? `${hovered.section} · Row ${hovered.rowLabel} · Seat ${hovered.seatNumber} (Preview)`
+              : `${hovered.section} · ${hovered.label} · ₹${Number(hovered.price).toLocaleString("en-IN")}`
+            : "Click or focus a seat to preview section & row"}
         </div>
       </div>
     </div>

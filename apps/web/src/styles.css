@@ -908,3 +908,120 @@ h1, h2, h3, .brand-word { font-family: Manrope, "DM Sans", sans-serif; }
     grid-template-columns: 1fr 1fr;
   }
 }
+
+
+/* Unified Booking Preview, Match Reasons, Save & Compare */
+.seatmap-preview-banner {
+  background: #edf5fa;
+  border: 1px solid #9ec5df;
+  color: #164463;
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.preview-summary-box {
+  background: #f8f5ef;
+  border: 1px solid #e5dccf;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.match-reasons-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.match-reason-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #eef4f8;
+  color: #1e4263;
+}
+
+.card-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.icon-button.active-save {
+  background: #fff3dd;
+  border-color: #df8846;
+  color: #8c4a14;
+}
+
+.icon-button.active-compare {
+  background: #101b2b;
+  border-color: #101b2b;
+  color: #fff;
+}
+
+.compare-tray {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #101b2b;
+  color: #fff;
+  box-shadow: 0 16px 40px rgba(10, 20, 34, 0.28);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.compare-tray span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.compare-col {
+  border: 1px solid #e5e2db;
+  border-radius: 12px;
+  padding: 14px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: #526071;
+}
+
+.compare-col strong {
+  color: var(--navy);
+  font-size: 14px;
+}
+
+.alternatives-banner {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #f8f5ef;
+  border: 1px solid #e5dccf;
+}
+
+.alternatives-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}

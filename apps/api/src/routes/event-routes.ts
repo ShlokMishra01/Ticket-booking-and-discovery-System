@@ -3,11 +3,14 @@ import { addSeats, createEvent, deleteEvent, getEvent, searchEvents, updateEvent
 import { bookTickets } from "../controllers/booking-controller.js";
 import { getEventSeatMap, holdEventSeats, releaseEventHolds } from "../controllers/seat-controller.js";
 import { getEventWaitlistStatus, joinEventWaitlist, leaveEventWaitlist } from "../controllers/waitlist-controller.js";
+import { listSavedEvents, relatedEvents, saveEvent, smartDiscoverEvents, unsaveEvent } from "../controllers/smart-discovery-controller.js";
 import { authenticate, optionalAuthenticate, requireAdmin } from "../middleware/authenticate.js";
 
 export const eventRoutes = Router();
 eventRoutes.get("/", searchEvents);
 eventRoutes.get("/search", searchEvents);
+eventRoutes.post("/discover", smartDiscoverEvents);
+eventRoutes.get("/saved", authenticate, listSavedEvents);
 eventRoutes.post("/", authenticate, requireAdmin, createEvent);
 eventRoutes.put("/:id", authenticate, requireAdmin, updateEvent);
 eventRoutes.delete("/:id", authenticate, requireAdmin, deleteEvent);
@@ -19,4 +22,7 @@ eventRoutes.delete("/:id/holds", authenticate, releaseEventHolds);
 eventRoutes.get("/:id/waitlist/me", authenticate, getEventWaitlistStatus);
 eventRoutes.post("/:id/waitlist", authenticate, joinEventWaitlist);
 eventRoutes.delete("/:id/waitlist", authenticate, leaveEventWaitlist);
+eventRoutes.get("/:id/related", relatedEvents);
+eventRoutes.post("/:id/save", authenticate, saveEvent);
+eventRoutes.delete("/:id/save", authenticate, unsaveEvent);
 eventRoutes.get("/:id", getEvent);

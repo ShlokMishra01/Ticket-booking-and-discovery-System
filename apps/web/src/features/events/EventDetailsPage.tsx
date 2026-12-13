@@ -138,14 +138,26 @@ export function EventDetailsPage() {
           {isExternal ? (
             <>
               <p className="availability-line">
-                Listed from an external public source. Book directly on the official organizer page.
+                Preview seating &amp; ticket details inside TICKORA, then complete purchase on {event.organizerName ?? "the official provider"}.
               </p>
-              {event.externalUrl ? (
-                <a className="button button-amber button-full" href={event.externalUrl} target="_blank" rel="noreferrer noopener">
-                  <ExternalLink size={16} /> Book on official source
+              <button
+                className="button button-amber button-full"
+                type="button"
+                disabled={started}
+                onClick={() => setBookingOpen(true)}
+              >
+                <Ticket size={16} /> {started ? "Event started" : "Preview tickets & seats"}
+              </button>
+              {event.externalUrl && (
+                <a
+                  className="button button-quiet button-full"
+                  style={{ marginTop: 8 }}
+                  href={event.ticketUrl ?? event.externalUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  <ExternalLink size={15} /> Official provider page
                 </a>
-              ) : (
-                <button className="button button-quiet button-full" type="button" disabled>External link unavailable</button>
               )}
             </>
           ) : (

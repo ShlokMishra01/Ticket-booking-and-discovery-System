@@ -107,6 +107,7 @@ model User {
   ticketCheckIns TicketCheckIn[]
   seatHolds    SeatHold[]
   waitlistEntries WaitlistEntry[]
+  savedEvents  SavedEvent[]
 
   @@map("users")
 }
@@ -139,6 +140,12 @@ model Event {
   sourceId           String?                 @map("source_id") @db.Uuid
   externalId         String?                 @map("external_id") @db.VarChar(255)
   externalUrl        String?                 @map("external_url") @db.VarChar(800)
+  ticketUrl          String?                 @map("ticket_url") @db.VarChar(800)
+  locality           String?                 @db.VarChar(120)
+  priceMax           Decimal?                @map("price_max") @db.Decimal(10, 2)
+  isPriceEstimated   Boolean                 @default(false) @map("is_price_estimated")
+  ticketOptions      Json?                   @map("ticket_options")
+  seatingPreviewLayout VenueLayoutType?      @map("seating_preview_layout")
   verificationStatus EventVerificationStatus @default(VERIFIED) @map("verification_status")
   venueLayoutType    VenueLayoutType         @default(GENERAL_ADMISSION) @map("venue_layout_type")
   priceKnown         Boolean                 @default(true) @map("price_known")
@@ -154,6 +161,7 @@ model Event {
   seats              Seat[]
   seatHolds          SeatHold[]
   waitlistEntries    WaitlistEntry[]
+  savedBy            SavedEvent[]
 
   @@unique([sourceId, externalId])
   @@index([city, startsAt])
@@ -328,4 +336,17 @@ model WaitlistEntry {
   @@unique([eventId, userId])
   @@index([eventId, status, createdAt])
   @@map("waitlist_entries")
+}
+
+model SavedEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  eventId   String   @map("event_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("saved_events")
 }

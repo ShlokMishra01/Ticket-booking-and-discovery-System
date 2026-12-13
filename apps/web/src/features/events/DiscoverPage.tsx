@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowUpRight,
+  Bookmark,
   CalendarDays,
   Compass,
-  ExternalLink,
+  GitCompare,
   LocateFixed,
   Map as MapIcon,
   MapPin,
@@ -16,11 +17,12 @@ import {
   Ticket,
   X,
 } from "lucide-react";
-import { apiFetch } from "../../lib/api.js";
+import { apiFetch, jsonBody } from "../../lib/api.js";
 import type { EventPage, EventSummary } from "../../types/event.js";
 import { EventCard } from "./EventCard.js";
 import { BookingDialog } from "./BookingDialog.js";
 import { useNow } from "../../hooks/useNow.js";
+import { useAuth } from "../../state/auth-context.js";
 
 const MapView = lazy(() => import("../map/MapView.js").then((module) => ({ default: module.MapView })));
 
@@ -78,8 +80,22 @@ export function DiscoverPage() {
   const [finderOpen, setFinderOpen] = useState(false);
   const [finderPrompt, setFinderPrompt] = useState("");
   const [finderMessage, setFinderMessage] = useState("");
+  const [smartContext, setSmartContext] = useState<Record<string, unknown> | undefined>(undefined);
+  const [smartResults, setSmartResults] = useState<EventSummary[] | null>(null);
+  const [smartAlternatives, setSmartAlternatives] = useState<EventSummary[]>([]);
+  const [savedIds, setSavedIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("tickora-saved") || "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
+  const [compareList, setCompareList] = useState<EventSummary[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<ViewMode>(location.pathname === "/map" ? "map" : "both");
+  const { session } = useAuth();
   const debounced = useDebounced({ query, venue, city, category, sourceType, minPrice, maxPrice, from, to }, 250);
   const weekend = useMemo(() => (isWeekend && !from && !to ? nextWeekendRange() : null), [isWeekend, from, to]);
 
@@ -127,8 +143,12 @@ export function DiscoverPage() {
     staleTime: 60_000,
   });
 
-  const events = eventsQuery.data?.pages.flatMap((page) => page.data) ?? [];
-  const resultTotal = eventsQuery.data?.pages[0]?.pagination.total ?? 0;
+  const baseEvents = eventsQuery.data?.pages.flatMap((page) => page.data) ?? [];
+  const events = useMemo(() => {
+    const list = smartResults ?? baseEvents;
+    return showSavedOnly ? list.filter((e) => savedIds.includes(e.id)) : list;
+  }, [smartResults, baseEvents, showSavedOnly, savedIds]);
+  const resultTotal = smartResults ? smartResults.length : (eventsQuery.data?.pages[0]?.pagination.total ?? 0);
   const featuredExternal = useMemo(() => {
     const items = featuredExternalQuery.data?.data ?? [];
     // Prioritize events with images for the hero spotlight strip
@@ -174,8 +194,33 @@ export function DiscoverPage() {
     setMaxPrice("");
     setFrom("");
     setTo("");
+    setSmartResults(null);
+    setSmartAlternatives([]);
+    setSmartContext(undefined);
+    setFinderMessage("");
+    setShowSavedOnly(false);
     setSearchParams({});
     setFocus({ latitude: 22.594, longitude: 78.963 });
+  }
+
+  function toggleSave(ev: EventSummary) {
+    setSavedIds((prev) => {
+      const exists = prev.includes(ev.id);
+      const next = exists ? prev.filter((id) => id !== ev.id) : [...prev, ev.id];
+      try { localStorage.setItem("tickora-saved", JSON.stringify(next)); } catch {}
+      if (session) {
+        void apiFetch(`/events/${ev.id}/save`, { method: exists ? "DELETE" : "POST" }).catch(() => {});
+      }
+      return next;
+    });
+  }
+
+  function toggleCompare(ev: EventSummary) {
+    setCompareList((prev) => {
+      if (prev.some((item) => item.id === ev.id)) return prev.filter((item) => item.id !== ev.id);
+      if (prev.length >= 3) return [...prev.slice(1), ev];
+      return [...prev, ev];
+    });
   }
 
   function chooseLocation() {
@@ -200,60 +245,51 @@ export function DiscoverPage() {
     );
   }
 
+  const smartMutation = useMutation({
+    mutationFn: (promptText: string) =>
+      apiFetch<{
+        data: {
+          interpretedContext: Record<string, unknown>;
+          totalMatches: number;
+          results: EventSummary[];
+          alternatives: EventSummary[];
+        };
+      }>("/events/discover", {
+        method: "POST",
+        body: jsonBody({ query: promptText, previousContext: smartContext, limit: 18 }),
+      }),
+    onSuccess: (res) => {
+      const ctx = res.data.interpretedContext;
+      setSmartContext(ctx);
+      setSmartResults(res.data.results);
+      setSmartAlternatives(res.data.alternatives);
+      if (typeof ctx.city === "string") {
+        setCity(ctx.city);
+        const point = cityCoordinates[ctx.city.toLowerCase()];
+        if (point) setFocus(point);
+      }
+      const parts = [
+        typeof ctx.city === "string" ? `in ${ctx.city}` : null,
+        Array.isArray(ctx.categories) && ctx.categories.length ? `for ${(ctx.categories as string[]).join(", ")}` : null,
+        typeof ctx.dateLabel === "string" ? ctx.dateLabel : null,
+        typeof ctx.maxPrice === "number" ? (ctx.maxPrice === 0 ? "free entry" : `under ₹${ctx.maxPrice}`) : null,
+        typeof ctx.groupSize === "number" ? `for ${ctx.groupSize} people` : null,
+      ].filter(Boolean);
+      setFinderMessage(
+        parts.length > 0
+          ? `Found ${res.data.totalMatches} ranked events ${parts.join(" · ")}. Refine with another follow-up or reset.`
+          : `Found ${res.data.totalMatches} ranked events matching your query. Try adding a city, date, or budget to narrow it down.`,
+      );
+      setFinderPrompt("");
+    },
+    onError: (err: Error) => setFinderMessage(err.message),
+  });
+
   function findEvents(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const prompt = finderPrompt.trim();
     if (!prompt) return;
-    const lower = prompt.toLowerCase();
-    const cities = [
-      "mumbai", "pune", "nagpur", "delhi", "bengaluru", "bangalore", "hyderabad",
-      "chennai", "kolkata", "ahmedabad", "jaipur", "goa", "lucknow", "indore", "chandigarh", "kochi", "varanasi",
-    ];
-    const foundCity = cities.find((name) => lower.includes(name));
-    const categories = [
-      "comedy", "concert", "music", "spiritual", "religious", "theatre", "cultural",
-      "festival", "exhibition", "technology", "conference", "workshop", "education", "sports", "food", "dining", "nightlife", "family", "film",
-    ];
-    const foundCategory = categories.find((name) => lower.includes(name));
-    const categoryAliases: Record<string, string> = {
-      comedy: "comedy", music: "concert", religious: "spiritual", cultural: "cultural",
-      exhibition: "exhibition", technology: "conference", education: "workshop", dining: "food",
-    };
-    const budget = lower.match(/(?:under|below|budget(?: of)?|₹|rs\.?\s*)(\d[\d,]*)/);
-    if (foundCity) {
-      const cityName = foundCity === "bangalore" ? "Bengaluru" : foundCity.charAt(0).toUpperCase() + foundCity.slice(1);
-      selectCity(cityName);
-    }
-    if (foundCategory) setCategory(categoryAliases[foundCategory] ?? foundCategory);
-    if (budget?.[1]) setMaxPrice(budget[1].replaceAll(",", ""));
-    if (/today/.test(lower)) {
-      applyTodayFilter();
-    } else if (/weekend|saturday|sunday/.test(lower)) {
-      setFrom("");
-      setTo("");
-      setSearchParams({ weekend: "1" });
-    } else if (/next 7 days|this week/.test(lower)) {
-      const today = new Date();
-      const end = new Date(today);
-      end.setDate(end.getDate() + 7);
-      setFrom(localDate(today));
-      setTo(localDate(end));
-      setSearchParams({});
-    }
-    const understood = [
-      foundCity && `in ${foundCity === "bangalore" ? "Bengaluru" : foundCity}`,
-      foundCategory && `for ${foundCategory}`,
-      budget && `under ₹${budget[1]}`,
-      /today/.test(lower) && "today",
-      /weekend|saturday|sunday/.test(lower) && "this weekend",
-      /next 7 days|this week/.test(lower) && "the next seven days",
-    ].filter(Boolean);
-    setFinderMessage(
-      understood.length
-        ? `Searching published events ${understood.join(" · ")}. Results below come from TICKORA listings.`
-        : "Tell me a city, event style, budget, or date. I’ll filter published TICKORA events for you.",
-    );
-    setFinderPrompt("");
+    smartMutation.mutate(prompt);
   }
 
   return (
@@ -288,6 +324,9 @@ export function DiscoverPage() {
             <button type="button" className={`hero-tab ${sourceType === "DEMO" ? "active" : ""}`} onClick={() => setSourceType(sourceType === "DEMO" ? "" : "DEMO")}>
               Demo seat-mapped
             </button>
+            <button type="button" className={`hero-tab ${showSavedOnly ? "active" : ""}`} onClick={() => setShowSavedOnly(!showSavedOnly)}>
+              <Bookmark size={12} style={{ verticalAlign: "-1px" }} /> Saved ({savedIds.length})
+            </button>
           </div>
         </div>
         <div className="discovery-hero-actions">
@@ -321,7 +360,18 @@ export function DiscoverPage() {
               onChange={(event) => setFinderPrompt(event.target.value)}
               placeholder="City, vibe, date, budget…"
             />
-            <button className="button button-primary" type="submit"><Send size={15} /> Find events</button>
+            <button className="button button-primary" type="submit" disabled={smartMutation.isPending}>
+              <Send size={15} /> {smartMutation.isPending ? "Searching…" : "Find events"}
+            </button>
+            {smartResults && (
+              <button
+                type="button"
+                className="button button-quiet"
+                onClick={() => { setSmartResults(null); setSmartAlternatives([]); setSmartContext(undefined); setFinderMessage(""); }}
+              >
+                Reset
+              </button>
+            )}
           </form>
           {finderMessage && (
             <p className="finder-response" role="status">
@@ -395,11 +445,9 @@ export function DiscoverPage() {
                   <p className="event-card-venue"><MapPin size={13} /> {item.venueName}</p>
                   <div className="featured-footer">
                     <span className="muted" style={{ fontSize: 11 }}>{item.organizerName}</span>
-                    {item.externalUrl && (
-                      <a href={item.externalUrl} target="_blank" rel="noreferrer noopener" className="button button-quiet button-compact">
-                        <ExternalLink size={12} /> Source
-                      </a>
-                    )}
+                    <button type="button" className="button button-primary button-compact" onClick={() => setBookingEvent(item)}>
+                      <Ticket size={12} /> Preview &amp; Book
+                    </button>
                   </div>
                 </div>
               </article>
@@ -466,10 +514,24 @@ export function DiscoverPage() {
                     key={event.id}
                     event={event}
                     selected={selected?.code === event.code}
+                    saved={savedIds.includes(event.id)}
+                    compared={compareList.some((c) => c.id === event.id)}
+                    onToggleSave={toggleSave}
+                    onToggleCompare={toggleCompare}
                     onSelect={setSelected}
                     onBook={setBookingEvent}
                   />
                 ))}
+                {smartAlternatives.length > 0 && (
+                  <div className="alternatives-banner" style={{ gridColumn: "1 / -1" }}>
+                    <strong>Suggested alternatives nearby</strong>
+                    <div className="alternatives-grid">
+                      {smartAlternatives.map((alt) => (
+                        <EventCard key={alt.id} event={alt} onSelect={setSelected} onBook={setBookingEvent} />
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {eventsQuery.hasNextPage && (
                   <button
                     className="button button-quiet load-more"
@@ -519,26 +581,57 @@ export function DiscoverPage() {
                   <Link className="button button-quiet button-compact" to={`/events/${encodeURIComponent(selected.code)}`}>
                     Event details
                   </Link>
-                  {selected.sourceType === "EXTERNAL" && selected.externalUrl ? (
-                    <a className="button button-primary button-compact" href={selected.externalUrl} target="_blank" rel="noreferrer noopener">
-                      Official source
-                    </a>
-                  ) : (
-                    <button
-                      className="button button-primary button-compact"
-                      type="button"
-                      onClick={() => setBookingEvent(selected)}
-                      disabled={selected.availableSeats < 1 || new Date(selected.startsAt).getTime() <= now}
-                    >
-                      {selected.availableSeats < 1 ? "Sold out" : new Date(selected.startsAt).getTime() <= now ? "Started" : "Book tickets"}
-                    </button>
-                  )}
+                  <button
+                    className="button button-primary button-compact"
+                    type="button"
+                    onClick={() => setBookingEvent(selected)}
+                    disabled={(selected.sourceType !== "EXTERNAL" && selected.availableSeats < 1) || new Date(selected.startsAt).getTime() <= now}
+                  >
+                    {new Date(selected.startsAt).getTime() <= now
+                      ? "Started"
+                      : selected.sourceType === "EXTERNAL"
+                        ? "Preview & Book"
+                        : selected.availableSeats < 1
+                          ? "Sold out"
+                          : "Book tickets"}
+                  </button>
                 </div>
               </div>
             )}
           </div>
         )}
       </section>
+      {compareList.length > 0 && (
+        <div className="compare-tray" role="region" aria-label="Event comparison tray">
+          <span><GitCompare size={15} /> Comparing {compareList.length}/3 events</span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="button button-amber button-compact" onClick={() => setCompareOpen(true)}>Compare side-by-side</button>
+            <button type="button" className="button button-quiet button-compact" onClick={() => setCompareList([])}>Clear</button>
+          </div>
+        </div>
+      )}
+      {compareOpen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setCompareOpen(false); }}>
+          <section className="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-label="Compare events">
+            <div className="modal-header">
+              <div><span className="eyebrow">Side-by-side comparison</span><h2>Compare selected events</h2></div>
+              <button className="icon-button" type="button" aria-label="Close comparison" onClick={() => setCompareOpen(false)}><X size={17} /></button>
+            </div>
+            <div className="compare-grid">
+              {compareList.map((item) => (
+                <div className="compare-col" key={item.id}>
+                  <strong>{item.name}</strong>
+                  <span>{formatDate(item.startsAt, item.timezone)}</span>
+                  <span>{item.venueName} · {item.city}</span>
+                  <span>{item.priceKnown === false ? "Check source for price" : Number(item.ticketPrice) === 0 ? "Free" : `₹${item.ticketPrice}`}</span>
+                  <span>{item.sourceType === "EXTERNAL" ? `Real · ${item.organizerName}` : "TICKORA Demo"}</span>
+                  <button type="button" className="button button-primary button-compact" onClick={() => { setCompareOpen(false); setBookingEvent(item); }}>Preview &amp; Book</button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
       {bookingEvent && <BookingDialog event={bookingEvent} onClose={() => setBookingEvent(null)} />}
     </>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { ExternalLink, Lock, Minus, Plus, Ticket, X } from "lucide-react";
+import { CalendarDays, ExternalLink, Lock, MapPin, Minus, Plus, ShieldCheck, Ticket, X } from "lucide-react";
 import type { EventSummary, SeatItem, SeatMapResponse } from "../../types/event.js";
 import { useAuth } from "../../state/auth-context.js";
 import { apiFetch, jsonBody } from "../../lib/api.js";
@@ -13,6 +13,7 @@ export function BookingDialog({ event, onClose }: { event: EventSummary; onClose
   const [errorMessage, setErrorMessage] = useState("");
   const [paymentMessage, setPaymentMessage] = useState("");
   const [ticketTierId, setTicketTierId] = useState(event.ticketTiers?.[0]?.id ?? "");
+  const [selectedOptionIdx, setSelectedOptionIdx] = useState(0);
   const [method, setMethod] = useState<"UPI" | "CARD">("UPI");
   const [outcome, setOutcome] = useState<"SUCCESS" | "FAILED" | "CANCELLED">("SUCCESS");
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
@@ -25,23 +26,25 @@ export function BookingDialog({ event, onClose }: { event: EventSummary; onClose
   const navigate = useNavigate();
 
   const isExternal = event.sourceType === "EXTERNAL";
-  const hasSeatMap = !isExternal && Boolean(event.venueLayoutType && event.venueLayoutType !== "GENERAL_ADMISSION");
+  const previewLayout = isExternal ? (event.seatingPreviewLayout ?? "AUDITORIUM") : event.venueLayoutType;
+  const hasSeatMap = Boolean(previewLayout && previewLayout !== "GENERAL_ADMISSION");
 
   const seatMapQuery = useQuery({
     queryKey: ["seat-map", event.id],
     queryFn: () => apiFetch<{ data: SeatMapResponse }>(`/events/${event.id}/seat-map`),
-    enabled: hasSeatMap && Boolean(session),
+    enabled: hasSeatMap && (isExternal || Boolean(session)),
   });
 
   const seats = seatMapQuery.data?.data.seats ?? [];
 
   useEffect(() => {
+    if (isExternal) return;
     const holds = seatMapQuery.data?.data.myHolds;
     if (holds && holds.length > 0 && selectedSeatIds.length === 0) {
       setSelectedSeatIds(holds.map((h) => h.seatId));
       setHoldExpiresAt(holds[0]?.expiresAt ?? null);
     }
-  }, [seatMapQuery.data, selectedSeatIds.length]);
+  }, [seatMapQuery.data, selectedSeatIds.length, isExternal]);
 
   const selectedSeats = useMemo(() => {
     const map = new Map(seats.map((s) => [s.id, s]));
@@ -121,11 +124,23 @@ export function BookingDialog({ event, onClose }: { event: EventSummary; onClose
   });
 
   const ticketTier = event.ticketTiers?.find((tier) => tier.id === ticketTierId);
-  const unitPrice = ticketTier ? Number(ticketTier.price) : Number(event.ticketPrice);
+  const externalOption = event.ticketOptions?.[selectedOptionIdx];
+  const externalUnitPrice = externalOption?.price ?? (event.priceKnown ? Number(event.ticketPrice) : null);
+
+  const unitPrice = isExternal
+    ? (externalUnitPrice ?? 0)
+    : ticketTier
+      ? Number(ticketTier.price)
+      : Number(event.ticketPrice);
+
   const available = ticketTier?.availableSeats ?? event.availableSeats;
-  const total = hasSeatMap
+  const activeCount = hasSeatMap && selectedSeats.length > 0 ? selectedSeats.length : tickets;
+  const total = !isExternal && hasSeatMap
     ? selectedSeats.reduce((sum, s) => sum + Number(s.price), 0)
-    : unitPrice * tickets;
+    : unitPrice * activeCount;
+
+  const officialHref = safeHttpUrl(event.ticketUrl) ?? safeHttpUrl(event.externalUrl);
+  const hasDedicatedTicketUrl = Boolean(safeHttpUrl(event.ticketUrl) && event.ticketUrl !== event.externalUrl);
 
   function toggleSeat(seat: SeatItem) {
     setErrorMessage("");
@@ -133,7 +148,7 @@ export function BookingDialog({ event, onClose }: { event: EventSummary; onClose
     setSelectedSeatIds((current) => {
       if (current.includes(seat.id)) return current.filter((id) => id !== seat.id);
       if (current.length >= 10) {
-        setErrorMessage("You can select up to 10 seats per booking.");
+        setErrorMessage("You can select up to 10 seats per preview or booking.");
         return current;
       }
       return [...current, seat.id];
@@ -145,24 +160,103 @@ export function BookingDialog({ event, onClose }: { event: EventSummary; onClose
       <section className={`modal-card ${hasSeatMap ? "modal-card-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="booking-title">
         <div className="modal-header">
           <div>
-            <span className="eyebrow">{isExternal ? "External source" : hasSeatMap ? `${event.venueLayoutType} seat selection` : "Reserve tickets"}</span>
+            <span className="eyebrow">
+              {isExternal ? "Unified Booking Preview · External Provider" : hasSeatMap ? `${event.venueLayoutType} seat selection` : "Reserve tickets"}
+            </span>
             <h2 id="booking-title">{event.name}</h2>
-            <p className="muted">{event.venueName} · {event.city}</p>
+            <p className="muted">
+              <CalendarDays size={12} style={{ verticalAlign: "-1px" }} />{" "}
+              {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: event.timezone }).format(new Date(event.startsAt))}
+              {" · "}
+              <MapPin size={12} style={{ verticalAlign: "-1px" }} /> {event.venueName} · {event.city}
+            </p>
           </div>
           <button className="icon-button" type="button" aria-label="Close booking" onClick={onClose}><X size={17} /></button>
         </div>
 
         {isExternal ? (
           <div className="form-stack">
-            <p className="muted">
-              This event is indexed from an external public source ({event.organizerName}). TICKORA does not hold unauthorized seat inventory for external events.
-            </p>
-            {event.externalUrl ? (
-              <a className="button button-amber button-full" href={event.externalUrl} target="_blank" rel="noreferrer noopener">
-                <ExternalLink size={16} /> Continue to official source
+            {event.ticketOptions && event.ticketOptions.length > 0 && (
+              <div className="form-field">
+                <label htmlFor="ext-ticket-option">Ticket category (from source)</label>
+                <select
+                  id="ext-ticket-option"
+                  className="payment-select"
+                  value={selectedOptionIdx}
+                  onChange={(e) => setSelectedOptionIdx(Number(e.target.value))}
+                >
+                  {event.ticketOptions.map((opt, idx) => (
+                    <option key={`${opt.name}-${idx}`} value={idx}>
+                      {opt.name} · {opt.price !== null ? (opt.price === 0 ? "Free" : `₹${formatPrice(opt.price)}`) : "Price on provider"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {hasSeatMap ? (
+              <>
+                {seatMapQuery.isLoading && <p className="muted">Loading venue seating preview…</p>}
+                {seats.length > 0 && (
+                  <SeatMapSelector
+                    layoutType={previewLayout!}
+                    seats={seats}
+                    selectedSeatIds={selectedSeatIds}
+                    onToggleSeat={toggleSeat}
+                    previewMode
+                  />
+                )}
+                <div className="seat-hold-actions">
+                  <span className="muted">
+                    {selectedSeats.length > 0
+                      ? `Previewing ${selectedSeats.length} ${selectedSeats.length === 1 ? "seat" : "seats"}: ${selectedSeats.map((s) => `${s.section} ${s.label}`).join(", ")}`
+                      : "Click seats above to preview sections, rows & estimated subtotal"}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="form-field">
+                <label htmlFor="ext-ticket-count">Estimated party size</label>
+                <div className="quantity-control">
+                  <button type="button" aria-label="Remove one ticket" disabled={tickets <= 1} onClick={() => setTickets((c) => c - 1)}><Minus size={14} /></button>
+                  <output id="ext-ticket-count" aria-live="polite">{tickets}</output>
+                  <button type="button" aria-label="Add one ticket" disabled={tickets >= 10} onClick={() => setTickets((c) => c + 1)}><Plus size={14} /></button>
+                </div>
+              </div>
+            )}
+
+            <div className="preview-summary-box">
+              <div className="modal-total">
+                <span>
+                  {event.priceKnown
+                    ? `Listed price · ${activeCount} ${activeCount === 1 ? "ticket" : "tickets"}`
+                    : `Price status · ${activeCount} ${activeCount === 1 ? "ticket" : "tickets"}`}
+                </span>
+                <strong>
+                  {event.priceKnown && externalUnitPrice !== null
+                    ? externalUnitPrice === 0
+                      ? "Free"
+                      : `₹${formatPrice(total)}`
+                    : "Check provider"}
+                </strong>
+              </div>
+              <small className="muted" style={{ display: "block", marginTop: 6 }}>
+                <ShieldCheck size={12} style={{ verticalAlign: "-2px" }} />{" "}
+                {event.priceKnown
+                  ? "Taxes and platform fees (if any) are confirmed at official checkout. Preview does not reserve live seats."
+                  : "This source did not publish ticket pricing in its feed. No seat is held by TICKORA; confirm live availability & price on the official provider."}
+              </small>
+            </div>
+
+            {officialHref ? (
+              <a className="button button-amber button-full" href={officialHref} target="_blank" rel="noreferrer noopener">
+                <ExternalLink size={16} />{" "}
+                {hasDedicatedTicketUrl
+                  ? `Continue to Official Booking (${event.organizerName ?? "Provider"})`
+                  : `Visit Official Event Page (${event.organizerName ?? "Organizer"})`}
               </a>
             ) : (
-              <p className="form-alert">No external booking URL was provided by the source.</p>
+              <p className="form-alert">No valid external booking URL was provided by this source.</p>
             )}
           </div>
         ) : !session ? (
@@ -305,6 +399,16 @@ export function BookingDialog({ event, onClose }: { event: EventSummary; onClose
       </section>
     </div>
   );
+}
+
+function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 function formatPrice(value: number) { return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value); }

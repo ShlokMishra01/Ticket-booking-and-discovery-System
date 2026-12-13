@@ -34,6 +34,12 @@ export type EventSummary = {
   isDemo?: boolean;
   sourceType?: EventSourceType;
   externalUrl?: string | null;
+  ticketUrl?: string | null;
+  locality?: string | null;
+  priceMax?: string | null;
+  isPriceEstimated?: boolean;
+  ticketOptions?: Array<{ name: string; price: number | null; currency: string }> | null;
+  seatingPreviewLayout?: VenueLayoutType | null;
   verificationStatus?: EventVerificationStatus;
   venueLayoutType?: VenueLayoutType;
   priceKnown?: boolean;
@@ -41,6 +47,7 @@ export type EventSummary = {
   lastSeenAt?: string | null;
   lastVerifiedAt?: string | null;
   source?: { name: string; url: string; lastSyncedAt: string | null } | null;
+  matchReasons?: string[];
   organizerName?: string;
   cancellationPolicy?: string;
   ticketTiers?: Array<{ id: string; name: string; price: string; totalSeats: number; availableSeats: number }>;
@@ -70,7 +77,9 @@ export type SeatMapResponse = {
   eventId: string;
   sourceType: EventSourceType;
   externalUrl: string | null;
+  ticketUrl?: string | null;
   layoutType: VenueLayoutType;
+  isPreviewOnly?: boolean;
   seats: SeatItem[];
   myHolds: Array<{ id: string; seatId: string; expiresAt: string }>;
 };

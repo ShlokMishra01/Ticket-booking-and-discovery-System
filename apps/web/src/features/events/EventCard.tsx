@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, CalendarDays, ExternalLink, Grid3X3, MapPin, Ticket } from "lucide-react";
+import { ArrowUpRight, Bookmark, CalendarDays, GitCompare, Grid3X3, MapPin, Ticket } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useNow } from "../../hooks/useNow.js";
 import type { EventSummary } from "../../types/event.js";
@@ -7,11 +7,24 @@ import type { EventSummary } from "../../types/event.js";
 type EventCardProps = {
   event: EventSummary;
   selected?: boolean;
+  saved?: boolean;
+  compared?: boolean;
+  onToggleSave?: (event: EventSummary) => void;
+  onToggleCompare?: (event: EventSummary) => void;
   onSelect: (event: EventSummary) => void;
   onBook: (event: EventSummary) => void;
 };
 
-export function EventCard({ event, selected = false, onSelect, onBook }: EventCardProps) {
+export function EventCard({
+  event,
+  selected = false,
+  saved = false,
+  compared = false,
+  onToggleSave,
+  onToggleCompare,
+  onSelect,
+  onBook,
+}: EventCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const now = useNow();
   const startsAt = new Date(event.startsAt);
@@ -19,6 +32,7 @@ export function EventCard({ event, selected = false, onSelect, onBook }: EventCa
   const isExternal = event.sourceType === "EXTERNAL";
   const soldOut = !isExternal && event.availableSeats <= 0;
   const hasSeatMap = !isExternal && Boolean(event.venueLayoutType && event.venueLayoutType !== "GENERAL_ADMISSION");
+  const hasPreviewMap = isExternal && Boolean(event.seatingPreviewLayout && event.seatingPreviewLayout !== "GENERAL_ADMISSION");
 
   return (
     <article className={`event-card group ${selected ? "is-selected" : ""}`}>
@@ -36,7 +50,9 @@ export function EventCard({ event, selected = false, onSelect, onBook }: EventCa
         <span className="category-pill">{event.category}</span>
         {event.isDemo && <span className="demo-pill">DEMO</span>}
         {isExternal && <span className="source-pill">REAL EVENT</span>}
-        {hasSeatMap && <span className="seatmap-pill"><Grid3X3 size={10} /> SEAT MAP</span>}
+        {(hasSeatMap || hasPreviewMap) && (
+          <span className="seatmap-pill"><Grid3X3 size={10} /> {hasPreviewMap ? "SEAT PREVIEW" : "SEAT MAP"}</span>
+        )}
         <span className="art-location"><MapPin size={13} /> {event.city}</span>
       </button>
       <div className="event-card-body">
@@ -44,7 +60,14 @@ export function EventCard({ event, selected = false, onSelect, onBook }: EventCa
         <Link className="event-card-title" to={`/events/${encodeURIComponent(event.code)}`}>
           {event.name}<ArrowUpRight size={16} aria-hidden="true" />
         </Link>
-        <p className="event-card-venue"><MapPin size={14} /> {event.venueName} · {event.city}</p>
+        <p className="event-card-venue"><MapPin size={14} /> {event.venueName} · {event.locality ?? event.city}</p>
+        {event.matchReasons && event.matchReasons.length > 0 && (
+          <div className="match-reasons-row">
+            {event.matchReasons.map((reason) => (
+              <span key={reason} className="match-reason-chip">{reason}</span>
+            ))}
+          </div>
+        )}
         <div className="event-card-footer">
           <span className="event-price">
             {event.priceKnown === false
@@ -54,27 +77,47 @@ export function EventCard({ event, selected = false, onSelect, onBook }: EventCa
                 : `₹${formatPrice(event.ticketPrice)}`}{" "}
             <small>{event.priceKnown === false ? "for price" : Number(event.ticketPrice) === 0 ? "entry" : "/ ticket"}</small>
           </span>
-          {isExternal && event.externalUrl ? (
-            <a
-              className="button button-compact button-quiet"
-              href={event.externalUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-              aria-label={`Open official source for ${event.name}`}
-            >
-              <ExternalLink size={14} /> Source
-            </a>
-          ) : (
+          <div className="card-action-group">
+            {onToggleSave && (
+              <button
+                type="button"
+                className={`icon-button ${saved ? "active-save" : ""}`}
+                aria-label={saved ? `Unsave ${event.name}` : `Save ${event.name}`}
+                aria-pressed={saved}
+                onClick={() => onToggleSave(event)}
+              >
+                <Bookmark size={14} />
+              </button>
+            )}
+            {onToggleCompare && (
+              <button
+                type="button"
+                className={`icon-button ${compared ? "active-compare" : ""}`}
+                aria-label={compared ? `Remove ${event.name} from compare` : `Compare ${event.name}`}
+                aria-pressed={compared}
+                onClick={() => onToggleCompare(event)}
+              >
+                <GitCompare size={14} />
+              </button>
+            )}
             <button
               type="button"
               className="button button-compact button-primary"
-              disabled={soldOut || hasStarted}
+              disabled={(!isExternal && soldOut) || hasStarted}
               onClick={() => onBook(event)}
-              aria-label={soldOut ? "Sold out" : hasStarted ? "Event started" : `Book ${event.name}`}
+              aria-label={
+                hasStarted
+                  ? "Event started"
+                  : isExternal
+                    ? `Preview tickets for ${event.name}`
+                    : soldOut
+                      ? "Sold out"
+                      : `Book ${event.name}`
+              }
             >
-              <Ticket size={14} /> {soldOut ? "Sold out" : hasStarted ? "Started" : hasSeatMap ? "Seats" : "Book"}
+              <Ticket size={14} /> {hasStarted ? "Started" : isExternal ? "Preview & Book" : soldOut ? "Sold out" : hasSeatMap ? "Seats" : "Book"}
             </button>
-          )}
+          </div>
         </div>
         {!isExternal && !soldOut && event.availableSeats <= 10 && (
           <p className="seats-note">Only {event.availableSeats} tickets left</p>
