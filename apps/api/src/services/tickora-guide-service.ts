@@ -56,6 +56,10 @@ export function sanitizeUserMessage(raw: string): string {
   return raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
 }
 
+export function sanitizeAssistantOutput(raw: string): string {
+  return raw.replace(/<[^>]*>/g, " ").replace(/[ \t]+\n/g, "\n").trim().slice(0, 2000);
+}
+
 /**
  * Validates that every cited event ID in an LLM response actually came from tool results.
  */
@@ -157,7 +161,7 @@ export async function runTickoraGuide(params: {
   ];
 
   for (let step = 0; step < 4; step += 1) {
-    const llmRes = await router.complete(taskType, messages, { temperature: 0.2, maxTokens: 450 });
+    const llmRes = await router.complete(taskType, messages, { temperature: 0.2, maxTokens: 1200 });
     if (!llmRes) break;
 
     const maybeTool = tryParseToolCall(llmRes.content);
@@ -172,7 +176,7 @@ export async function runTickoraGuide(params: {
     const allowedIds = new Set(toolResultsMap.keys());
     const check = validateCitedEventIds(llmRes.content, allowedIds);
     if (check.valid) {
-      finalAnswer = sanitizeUserMessage(llmRes.content);
+      finalAnswer = sanitizeAssistantOutput(llmRes.content);
       providerUsed = llmRes.provider;
     }
     break;

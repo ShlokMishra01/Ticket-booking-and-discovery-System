@@ -58,7 +58,7 @@ class OpenAICompatibleAdapter implements LLMProviderAdapter {
         model,
         messages,
         temperature: opts?.temperature ?? 0.2,
-        max_tokens: opts?.maxTokens ?? 700,
+        max_tokens: this.name === "openrouter" ? Math.max(opts?.maxTokens ?? 700, 2048) : (opts?.maxTokens ?? 700),
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -86,7 +86,7 @@ class GeminiAdapter implements LLMProviderAdapter {
   async complete(messages: LLMMessage[], opts?: { model?: string; temperature?: number; maxTokens?: number }): Promise<LLMResponse> {
     const key = env.GEMINI_API_KEY?.trim();
     if (!key) throw new Error("gemini key missing");
-    const model = opts?.model ?? "gemini-2.0-flash";
+    const model = opts?.model ?? "gemini-3.5-flash-lite";
     const systemInstruction = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
     const contents = messages
       .filter((m) => m.role !== "system")
@@ -105,10 +105,10 @@ class GeminiAdapter implements LLMProviderAdapter {
           contents,
           generationConfig: {
             temperature: opts?.temperature ?? 0.2,
-            maxOutputTokens: opts?.maxTokens ?? 800,
+            maxOutputTokens: Math.max(opts?.maxTokens ?? 800, 2048),
           },
         }),
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(25_000),
       },
     );
 
@@ -118,8 +118,12 @@ class GeminiAdapter implements LLMProviderAdapter {
       throw err;
     }
 
-    const json = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-    const content = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    const json = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> };
+    const content = json.candidates?.[0]?.content?.parts
+      ?.filter((p) => !p.thought && typeof p.text === "string")
+      .map((p) => p.text)
+      .join("")
+      .trim();
     if (!content) throw new Error("gemini returned empty content");
     return { provider: "gemini", model, content };
   }
@@ -166,7 +170,7 @@ export class LLMRouter {
       new OpenAICompatibleAdapter(
         "groq",
         "https://api.groq.com/openai/v1/chat/completions",
-        "llama-3.1-8b-instant",
+        "openai/gpt-oss-20b",
         () => env.GROQ_API_KEY,
       ),
       new GeminiAdapter(),
