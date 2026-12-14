@@ -1,76 +1,192 @@
 <div align="center">
-  <img src="docs/tickora-banner.svg" alt="Tickora — find your next live experience" width="100%">
+  <img src="docs/tickora-banner.svg" alt="TICKORA — discover events, explore the map, book tickets" width="100%">
 </div>
 
 <div align="center">
 
-**Discover what's happening around you.**
+**Find your next live experience.**
 
-[Explore the code](#project-overview) · [Get started](#run-locally) · [How it works](#how-tickora-works) · [API](#api-at-a-glance)
+[Features](#project-summary) · [Technology](#technology-stack) · [Run locally](#local-development) · [Architecture](#architecture) · [API](#api-overview)
 
 </div>
 
-# Tickora
+# TICKORA
 
-Tickora is a full-stack event discovery and ticketing demo. Explore events in a map or list, search by city and category, compare ticket tiers, and book a place. A successful demo checkout creates individual QR-code tickets that attendees can view and print. An admin can scan a ticket or enter its code to validate it and check the attendee in.
+TICKORA is a full-stack Indian event discovery, geospatial exploration, and demo ticketing platform built as a TypeScript monorepo. The repository contains a React web app, an Express API, and a PostgreSQL/Prisma data layer.
 
 > [!IMPORTANT]
-> **Payments are simulated.** Tickora does not process real money or collect real card or UPI details. Seeded events, venues, organizers, and event descriptions are fictional demo content, not real listings.
+> **TICKORA does not process real payments.** Demo UPI and Demo Card are simulated outcomes only; no real card numbers, CVVs, UPI PINs, or banking credentials are collected. External events link to their official event or ticket pages and do not receive TICKORA-issued QR tickets or fabricated seat inventory.
 
-## Project overview
+## Project summary
 
-| Area | Technology |
+TICKORA brings together two clearly distinguished kinds of events:
+
+- **External events** are discovered from configured public sources, normalized into a common format, fingerprinted to reduce cross-source duplicates, geocoded where possible, and shown with source attribution and official event or booking links. Prices and venue details are shown as reported by a source; unknown values are identified as unknown. An external event's seat layout, when present, is a preview only—TICKORA does not hold or sell those seats.
+- **TICKORA-managed events** are administered in TICKORA. Clearly labeled **DEMO** events can use interactive seat maps, transactional 10-minute seat holds, FIFO waitlists, simulated checkout, and individual QR ticket issuance. Admins can verify and check in issued demo tickets.
+
+External source coverage depends on the configured feed, its availability, its published data, and any required provider credentials. The app does not imply that a source is exhaustive or real-time.
+
+## Features
+
+- Discover events in a map or list, with city, category, price, date, and source filters.
+- Explore event locations with zoom-aware map clusters, event markers, map-theme toggle, area search, and synchronized map/list selection.
+- Find events with natural-language discovery and an optional conversational TICKORA Guide.
+- Inspect event details, organizer and source attribution, official ticket links, price status, weather, and calendar feeds.
+- View an interactive seating layout for managed events; hold up to 10 seats for 10 minutes and release them at any time.
+- Join a waitlist for an eligible sold-out managed event. As inventory becomes available, waiting entries are considered oldest-first and eligible entries receive a time-limited offer.
+- Test Demo UPI or Demo Card success, failure, and cancellation outcomes on eligible demo listings. Only successful demo checkouts reserve inventory and issue tickets.
+- View, print, and cancel eligible bookings and individual QR tickets.
+- Check in attendees from Admin Studio by scanning a QR code or entering its token; check-ins are audited and repeat scans are rejected.
+- Submit community events for moderation, save events, review organizer analytics, and manage discovery sources from Admin Studio.
+- Resize and cache event poster images through the API, with generated poster artwork as a fallback.
+
+## Technology stack
+
+Versions below follow the project manifests and lockfile.
+
+| Area | Main dependencies |
 | --- | --- |
-| Web app | React, TypeScript, Vite, Tailwind CSS |
-| Maps | MapLibre GL with OpenStreetMap tiles |
-| API | Node.js, Express, TypeScript, Zod |
-| Data | PostgreSQL, Prisma ORM, committed SQL migrations |
-| Authentication | JWT-based authentication in an HTTP-only cookie; role-protected admin routes |
-| Tickets | QR-code generation with `qrcode`; camera scanning with ZXing |
-| Tests | Vitest, React Testing Library, Supertest, Playwright, PostgreSQL integration tests |
+| Frontend | React 19.3.1, TypeScript 5.8.3, Vite 7.3.8, Tailwind CSS 3.4.17, React Router 7.18.7, TanStack Query 5.108.7, Framer Motion 15.0.2, React Hook Form 7.93.0, Lucide React 1.91.0 |
+| Maps and media | MapLibre GL 6.22.0, OpenFreeMap vector styles, OpenStreetMap raster fallback, Sharp 0.35.6, BlurHash 2.0.5 |
+| Backend | Node.js, Express 5.1.0, TypeScript, Zod 4.6.7, Helmet 8.1.0, CORS 2.8.5, express-rate-limit 8.0.1, Pino 10.4.0, LRU Cache 11.6.0, Cheerio 1.2.0 |
+| Database and authentication | PostgreSQL 16+, Prisma ORM 6.12.0, JWT (`jsonwebtoken` 9.0.2) in HTTP-only cookies, bcrypt 6.0.0 |
+| Discovery and AI | Configurable public event adapters, geocoding, hybrid event search, embeddings, and a multi-provider LLM router |
+| QR tickets | `qrcode` 1.5.4 for QR generation and `@zxing/browser` 0.2.1 for camera scanning |
+| Testing | Vitest 4.1.12, React Testing Library 16.3.3, Supertest 7.1.4, Playwright 1.66.0, and PostgreSQL-backed integration tests |
 
-## What you can do
+Optional LLM and external discovery credentials are configured with environment variables; the app can run without optional LLM API keys. See [`.env.example`](.env.example).
 
-- **Discover events:** browse a map or list across real external public Indian sources (13 cities) and clearly labeled demo events, search and filter by city, category, source type, dates, and price, and open event details.
-- **Interactive seat selection & holds:** choose seats on Cinema, Stadium, Concert, Theatre, and Auditorium layouts with 10-minute transactional `FOR UPDATE` seat holds and live countdown timers.
-- **FIFO waitlists:** join and leave waitlists on sold-out TICKORA-managed events with automatic offer promotion on cancellation.
-- **Compare tickets & official external links:** view organizers, cancellation information, availability, and ticket tiers; external listings direct users to their official source instead of simulating unauthorized seats.
-- **Automated event discovery:** background scheduler (every 30 minutes) plus Admin Studio source registration (`HTML_JSONLD`, `ICS`, `RSS`, `API_JSON`) with SSRF protection, conditional hash caching, retry tracking, and stale-event detection.
-- **Try checkout safely:** choose a simulated Demo UPI or Demo Card method and test success, failure, or cancellation outcomes. Only successful demo payments reserve inventory and issue tickets.
-- **Manage tickets:** view booking history and individual QR tickets (with seat labels), print tickets, or cancel an eligible booking.
-- **Check in attendees & organizer analytics:** admins can scan a QR code with a supported camera or enter a ticket code, and view live booking/revenue/hold/waitlist analytics in Admin Studio.
+## Data model
 
-## Run locally
+The Prisma schema is in [`prisma/schema.prisma`](prisma/schema.prisma), with migrations in [`prisma/migrations/`](prisma/migrations/).
+
+**Enums:** `Role`, `EventStatus`, `BookingStatus`, `DemoPaymentStatus`, `DemoPaymentMethod`, `TicketStatus`, `EventSourceType`, `EventSourceKind`, `EventVerificationStatus`, `VenueLayoutType`, `SeatInventoryStatus`, `SeatHoldStatus`, and `WaitlistStatus`.
+
+| Domain | Models |
+| --- | --- |
+| Accounts and authentication | `User` |
+| Events and discovery | `Event`, `TicketTier`, `EventSource`, `EventEmbedding`, `GeocodeCache`, `SavedEvent`, `SubmittedEvent` |
+| Ticketing and inventory | `Seat`, `SeatHold`, `WaitlistEntry`, `Booking`, `DemoPayment`, `IssuedTicket`, `TicketCheckIn` |
+
+## Architecture
+
+### Backend: `apps/api/src`
+
+The API is a modular monolith: Express routes call controllers, domain services, and Prisma-backed repositories.
+
+- **Entrypoints and configuration:** `server.ts`, `app.ts`, `config/env.ts`
+- **Authentication and core routes:** `auth-routes.ts`, `event-routes.ts`, `booking-routes.ts`, `admin-routes.ts`
+- **Event discovery:** `event-ingestion-service.ts`, `event-adapters.ts`, `ingestion-scheduler.ts`, `geocoding-service.ts`
+- **Smart discovery and guide:** `smart-discovery-service.ts`, `hybrid-search-service.ts`, `embedding-service.ts`, `llm-router.ts`, `tickora-guide-service.ts`
+- **Bookings and inventory:** `booking-service.ts`, `booking-history-service.ts`, `cancellation-service.ts`, `seat-service.ts`, `seat-layout.ts`, `waitlist-service.ts`
+- **Media and event context:** `media-service.ts`, `weather-service.ts`
+
+The ingestion adapters support configured `HTML_JSONLD`, `ICS`, `RSS`, and `API_JSON` feeds, plus Ticketmaster and Wikidata integrations. Ticketmaster requires an API key. The source scheduler starts after API boot and then runs every 30 minutes; it can be disabled with `ENABLE_AUTO_INGESTION=false`. Source availability and permissions remain subject to the source provider.
+
+Booking, seat holds, inventory updates, and check-in use database transactions and row-level locking where needed to prevent competing requests from claiming the same inventory. Seat holds expire after 10 minutes; waitlist offers have a separate 15-minute expiry.
+
+### Frontend: `apps/web/src`
+
+The web app is organized by feature, with shared components, hooks, state, types, and API helpers.
+
+**Routes in `App.tsx`:**
+
+| Route | Page | Access |
+| --- | --- | --- |
+| `/`, `/map` | `DiscoverPage` | Public |
+| `/city/:cityName`, `/category/:categoryName` | Filtered `DiscoverPage` | Public |
+| `/events/:code` | `EventDetailsPage` | Public |
+| `/submit` | `SubmitEventPage` | Public |
+| `/login`, `/register` | `AuthPage` | Public |
+| `/my-tickets` | `MyBookingsPage` | Signed in |
+| `/profile` | `ProfilePage` | Signed in |
+| `/admin` | `AdminStudioPage` | Admin |
+
+**Key modules:**
+
+- **Map:** `MapView.tsx` provides OpenFreeMap light/dark styles with an OpenStreetMap raster fallback, zoom-aware clusters, category-colored event points and poster markers, city focus/dimming, “Search this area,” and map/list hover synchronization.
+- **Ticketing and seating:** `BookingDialog.tsx` and `SeatMapSelector.tsx` handle external booking previews and managed-event seat selection/holds.
+- **AI event guide:** `TickoraGuideWidget.tsx` streams guide responses and event suggestions when a configured provider is available.
+- **Administration:** `AdminStudioPage.tsx`, `EventSourcesPanel.tsx`, and `TicketCheckInPanel.tsx` provide event/source management, analytics, and ticket check-in.
+
+### Event source and booking separation
+
+External events retain their provider attribution and official links. An external seating visualization is explicitly marked as preview-only; checkout continues to the source's official URL, with no TICKORA seat hold or QR issuance.
+
+TICKORA-managed demo events use TICKORA inventory. Seat holds are transactional and expire after 10 minutes. A successful simulated payment converts the selected inventory into a booking and individual tickets; failed or cancelled outcomes do not issue tickets. This demo flow is not a payment provider.
+
+## API overview
+
+The API is served under `/api`. Authentication is cookie-based; admin endpoints also enforce the admin role.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health`, `/health/details` | Basic health and dependency/provider status |
+| `POST` | `/auth/register`, `/auth/login`, `/auth/logout` | Account registration and session actions |
+| `GET` | `/auth/me` | Current account |
+| `GET` | `/events`, `/events/search` | Browse and filter events |
+| `POST` | `/events/discover` | Natural-language event discovery |
+| `GET` | `/events/stats`, `/events/stream` | Event statistics and event stream |
+| `POST` | `/events/submit` | Submit a community event |
+| `GET` | `/events/:id`, `/events/:id/related`, `/events/:id/weather` | Event details and related context |
+| `GET`, `POST`, `PUT`, `DELETE` | `/events` and `/events/:id` | Admin-managed events |
+| `GET` | `/events/:id/seat-map` | Seat inventory or an external-event seating preview |
+| `POST`, `DELETE` | `/events/:id/holds` | Hold selected seats or release current holds |
+| `GET` | `/events/:id/waitlist/me` | Current user's waitlist status |
+| `POST`, `DELETE` | `/events/:id/waitlist` | Join or leave a waitlist |
+| `GET` | `/events/saved` | List saved events |
+| `POST`, `DELETE` | `/events/:id/save` | Save or unsave an event |
+| `GET` | `/events/:id/ics` | Download an event calendar entry |
+| `GET` | `/feeds/:city.ics`, `/feeds/:city.xml` | City event calendar feeds |
+| `POST` | `/guide/chat` | TICKORA Guide streaming chat |
+| `GET` | `/media/poster/:eventId` | Optimized event poster |
+| `GET` | `/bookings/me` | Current user's bookings |
+| `POST` | `/bookings/demo-payments` | Simulated demo checkout |
+| `POST` | `/bookings/:id/cancel` | Cancel an eligible booking |
+| `GET` | `/admin/events`, `/admin/analytics`, `/admin/llm-status` | Admin listings and operational status |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/admin/sources` and `/admin/sources/:id` | Manage event sources |
+| `POST` | `/admin/sources/:id/sync`, `/admin/sources/sync-all` | Trigger source sync |
+| `GET` | `/admin/submissions` | List community submissions |
+| `POST` | `/admin/submissions/:id/moderate` | Moderate a submitted event |
+| `POST` | `/admin/verify-ticket` | Validate and check in a ticket |
+
+An API specification is available at [`docs/openapi.yaml`](docs/openapi.yaml).
+
+## Local development
 
 ### Requirements
 
 - Node.js 22 or newer and npm
-- Docker Desktop with Docker Compose, or another PostgreSQL 16+ database
+- Docker Desktop with Docker Compose, or a PostgreSQL 16+ database
 
-### 1. Install and configure
+### Install and configure
+
+From the repository root:
 
 ```powershell
 npm ci
 Copy-Item .env.example .env
 ```
 
-Edit `.env` before starting the app:
+Set a unique `JWT_SECRET` of at least 32 characters, configure the admin account, and confirm `DATABASE_URL` points to your PostgreSQL database. The values in `.env.example` are development placeholders. Never commit `.env` or real provider credentials.
 
-- Set `JWT_SECRET` to a unique random value of at least 32 characters.
-- Set a unique `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters).
-- Keep `DATABASE_URL` aligned with your PostgreSQL connection.
+Optional provider settings include:
 
-The checked-in environment file contains development placeholders only. Do not use its example credentials or commit your `.env` file.
+- `TICKETMASTER_API_KEY` for Ticketmaster event discovery
+- `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, or `NVIDIA_API_KEY` for hosted LLM providers
+- `OLLAMA_BASE_URL` and `OLLAMA_MODEL` for a local Ollama provider
+- `LLM_PROVIDER` to select an explicit provider; otherwise the router uses its configured provider order
+- `ENABLE_AUTO_INGESTION=false` to turn off the periodic source scheduler
 
-### 2. Start PostgreSQL and initialize the database
+### Start PostgreSQL and initialize data
 
-To run the included PostgreSQL service:
+Start the included PostgreSQL service:
 
 ```powershell
 docker compose up -d --wait postgres
 ```
 
-Then generate the Prisma client, apply migrations, create or update the configured admin account, and add clearly labeled demo events:
+Generate Prisma Client, apply migrations, seed the configured admin account and optional demo events, then register and sync the configured public event sources:
 
 ```powershell
 npm run db:generate
@@ -80,17 +196,11 @@ npm run db:seed:demo
 npm run db:sync:sources
 ```
 
-The demo seed is repeatable. To remove its events later:
+Demo event seeding is repeatable. To remove events created by the demo seeder, run `npm run db:seed:demo:remove`. Unbooked seeded events are deleted; seeded events with bookings are cancelled and kept, and user/booking records are not deleted.
 
-```powershell
-npm run db:seed:demo:remove
-```
+### Run the applications
 
-Only events owned by the demo seeder are removed. A seeded event with existing bookings is cancelled and preserved; bookings and user accounts are not deleted.
-
-### 3. Start the API and web app
-
-Run each command in its own terminal:
+Open two terminals:
 
 ```powershell
 npm run dev:api
@@ -100,141 +210,41 @@ npm run dev:api
 npm run dev:web
 ```
 
-Open **http://localhost:5180**. The API listens on **http://localhost:4001** and Vite proxies `/api` requests to it. The health endpoint is http://localhost:4001/api/health. Map tiles are fetched from OpenStreetMap, so the map needs an internet connection.
+Open **http://localhost:5180**. The API listens on **http://localhost:4001** and Vite proxies `/api` requests to it. Check **http://localhost:4001/api/health** for API health. OpenFreeMap and OpenStreetMap tiles require an internet connection.
 
-### 4. Try the booking and check-in flow
+### Demo booking walkthrough
 
-1. Register a customer account or sign in with the admin account configured during seeding.
-2. Open a listing marked **DEMO**, choose a ticket tier and quantity, then complete checkout with one of the simulated outcomes.
-3. For a successful outcome, open **My Tickets** to view or print the individual QR tickets.
-4. Sign in as an admin, open Admin Studio, then scan a ticket or enter its code to check it in. Scanning it again reports that it has already been used.
+1. Register a customer account, or sign in with the admin account created by `npm run db:seed`.
+2. Open a **DEMO** event, choose a ticket tier or available seats, and complete checkout using a simulated outcome.
+3. After a successful demo checkout, open **My Tickets** to view or print each ticket's QR code.
+4. Sign in as an admin, open Admin Studio, and scan a ticket or enter its code. A second check-in is rejected as already used.
 
-Failed or cancelled demo payments issue no tickets and reserve no inventory. The app does not provide production payment processing.
+Demo payment methods and outcomes are simulations. No real funds move and no real payment credentials are requested.
 
-## Configuration and safety
+## Scripts
 
-| Variable | Purpose |
+| Command | Description |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string |
-| `JWT_SECRET` | Secret used for signing authentication tokens (minimum 32 characters) |
-| `JWT_EXPIRES_IN` | Token lifetime; defaults to `1h` |
-| `PORT` | API port; `.env.example` sets `4001` for the local Vite proxy (code fallback: `4000`) |
-| `CLIENT_ORIGIN` | Allowed web origin; `.env.example` sets `http://localhost:5180` (code fallback: `http://localhost:5173`) |
-| `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | Account created by `npm run db:seed` |
-| `DEMO_PAYMENTS_ENABLED` | Demo-payment toggle for production; payment flows are enabled in non-production environments |
-| `ENABLE_AUTO_INGESTION` | Set to `false` to disable the 30-minute background event discovery scheduler |
-
-Demo payments are not a substitute for a payment provider. In production, the API disables the demo payment route unless `DEMO_PAYMENTS_ENABLED=true`; do not enable it as a way to accept real payments.
-
-## Useful commands
-
-| Command | What it does |
-| --- | --- |
+| `npm run dev:api` | Start the API in watch mode |
+| `npm run dev:web` | Start the Vite development server |
+| `npm run db:generate` | Generate Prisma Client |
+| `npm run db:deploy` | Apply committed migrations |
+| `npm run db:migrate` | Create/apply a development migration |
+| `npm run db:seed` | Create or update the configured admin account |
+| `npm run db:seed:demo` | Add or update synthetic managed demo events |
+| `npm run db:seed:demo:remove` | Safely remove or cancel seeded demo events |
+| `npm run db:sync:sources` | Register configured public sources and run an initial sync |
 | `npm run typecheck` | Type-check application and test code |
 | `npm test` | Run unit, component, and HTTP tests |
-| `npm run test:integration` | Run database-backed API and concurrency tests against `DATABASE_URL` |
+| `npm run test:integration` | Run database-backed integration tests |
 | `npm run test:e2e` | Run Playwright end-to-end tests |
-| `npm run build` | Build both API and web app |
-| `npm run build:api` | Compile the API |
-| `npm run build:web` | Build the frontend |
-| `npm run db:generate` | Generate the Prisma client |
-| `npm run db:deploy` | Apply committed migrations |
-| `npm run db:seed` | Create or update the configured admin account |
-| `npm run db:seed:demo` | Add or update the fictional demo events |
-| `npm run db:seed:demo:remove` | Safely remove or cancel seeder-owned demo events |
-| `npm run db:sync:sources` | Register permitted public Indian event sources and run an immediate crawl |
+| `npm run build` | Build API and frontend |
 
-**Integration tests need a disposable database.** They create and clean up fixture records; do not point them at production data.
+Integration tests need a **disposable PostgreSQL database**. Do not point them at production data.
 
-## How Tickora works
+## Verification and limitations
 
-```mermaid
-flowchart LR
-  User["React + MapLibre UI"] -->|Discover / SSE Chat| API["Express 5 API"]
-  API -->|SQL + FTS + pg_trgm + Embeddings| DB["PostgreSQL 16"]
-  API -->|Media WebP/SVG| Media["Sharp Poster Proxy + Disk Cache"]
-  API -->|Failover Router| LLM["Groq / Gemini / OpenRouter / NVIDIA / Ollama"]
-  Scheduler["30m Ingestion Scheduler"] -->|JSON-LD / ICS / RSS / API| Sources["Public Indian Sources + Nominatim"]
-  Sources --> DB
-```
-
-### Booking and ticket lifecycle
-
-The API validates the selected event and ticket tier, then processes the simulated payment and booking in a database transaction. Successful checkouts atomically update inventory and issue one unique, random ticket token per ticket. Failed and cancelled checkouts do not decrement inventory or issue tickets. Idempotency keys protect payment requests against accidental duplicate submissions.
-
-Each ticket QR contains its own validation token. Admin check-in validates that token, updates the ticket state atomically, and records an audit entry. A cancelled or refunded ticket cannot be checked in.
-
-### Architecture
-
-The project is a modular monolith. Express routes pass requests to controllers and services; Prisma repositories handle database access. PostgreSQL transactions and row locks protect inventory changes and cancellation flows.
-
-```text
-apps/
-  api/src/                 Express API: routes, controllers, services, repositories
-  web/src/                 React app: discovery, maps, booking, tickets, admin
-prisma/
-  schema.prisma            Database models
-  migrations/              Versioned schema migrations
-  seed.ts                  Admin account seeder
-  seed-demo.ts             Repeatable synthetic event seeder
-tests/
-  integration/             API lifecycle, booking, and ticket-flow tests
-docs/
-  openapi.yaml             API specification
-  TEST_REPORT.md           Recorded verification results and limitations
-```
-
-### API at a glance
-
-All endpoints are prefixed with `/api`. Protected routes require authentication; event management and ticket verification require an admin account.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/health` | API health check |
-| `POST` | `/auth/register` | Register a customer |
-| `POST` | `/auth/login` | Sign in |
-| `POST` | `/auth/logout` | Sign out |
-| `GET` | `/auth/me` | Get the current account |
-| `GET` | `/events` | Browse and filter events |
-| `GET` | `/events/:id` | Get an event by ID or code |
-| `POST`, `PUT`, `DELETE` | `/events` and `/events/:id` | Admin event management |
-| `POST` | `/events/:id/add-seats` | Add event inventory (admin) |
-| `GET` | `/bookings/me` | List the signed-in user's bookings |
-| `POST` | `/bookings/demo-payments` | Run a simulated demo checkout |
-| `POST` | `/bookings/:id/cancel` | Cancel an eligible booking |
-| `GET` | `/admin/events` | Admin event list |
-| `GET` | `/admin/analytics` | Organizer analytics summary |
-| `GET`, `POST`, `PATCH`, `DELETE` | `/admin/sources` | Manage external event discovery sources |
-| `POST` | `/admin/sources/:id/sync` and `/admin/sources/sync-all` | Trigger event source crawl |
-| `POST` | `/admin/verify-ticket` | Validate and check in a ticket |
-| `GET`, `POST`, `DELETE` | `/events/:id/seat-map` and `/events/:id/holds` | Interactive seat map and 10-minute transactional holds |
-| `GET`, `POST`, `DELETE` | `/events/:id/waitlist/me` and `/events/:id/waitlist` | FIFO waitlist management |
-
-## Known Limitations
-
-- Major commercial ticketing portals (e.g., BookMyShow, District, Insider) use anti-bot/Cloudflare protections and do not expose open public feeds, so they are intentionally excluded.
-- Real-time WebSocket push for seat holds is not included; seat status refreshes on map load, hold/release actions, and checkout.
-- Demo payments are simulated and must not be used for real monetary transactions.
-
-## Submission Screenshot Checklist
-
-1. **Homepage** (`/`) — Discovery hero, city/category/source filters, event cards.
-2. **Real External Event Discovery** — Filtered by `External feeds` and an Indian city (e.g., Bengaluru / Mumbai / Delhi) showing `"Check source"` pricing where undisclosed.
-3. **Geospatial Map** (`/map`) — MapLibre clusters and pins for verified coordinates, synchronized with event cards.
-4. **Event Details & Source Attribution** (`/events/:code`) — Original organizer, source link (`Book on official source`), and `lastVerifiedAt` timestamp.
-5. **Interactive Seat Selection** — `SeatMapSelector` modal showing Cinema/Theatre/Stadium/Concert/Auditorium layout and 10-minute hold countdown.
-6. **Demo Payment** — Demo UPI / Demo Card checkout with clear `DEMO PAYMENT` notice.
-7. **Digital QR Ticket** (`/my-tickets`) — Issued per-seat QR code with seat label and cancellation modal.
-8. **QR Verification** (`/admin`) — Ticket check-in panel showing `VALID` on first scan and `ALREADY_USED` on duplicate scan.
-9. **Admin Source Management & Organizer Analytics** (`/admin`) — Registered public Indian feeds, sync status, and live analytics cards.
-
-## Third-Party Attributions
-
-See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for MIT-licensed open-source attributions (`EventEase`, `events-searcher`, and `seatmap-canvas`).
-
-## Verification
-
-Run the checks from the repository root:
+Run the local checks:
 
 ```powershell
 npm run typecheck
@@ -242,8 +252,18 @@ npm test
 npm run build
 ```
 
-For PostgreSQL-backed integration coverage, configure `DATABASE_URL` to point to a disposable database and run `npm run test:integration`. See [the test report](docs/TEST_REPORT.md) for recorded results and known limitations.
+For database-backed coverage, configure `DATABASE_URL` for a disposable database before running `npm run test:integration`. See [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) for recorded results and known limitations.
+
+- Public source data can change or become unavailable; actual coverage depends on the configured provider/feed and its terms.
+- External event seating is a visual estimate only and does not reserve inventory. Users are sent to the official event or ticket source.
+- Seat-hold status is refreshed through API requests; the app does not use a WebSocket live-seat feed.
+- Demo payments are not real payments and must not be used to collect money.
+- Browser camera scanning requires a supported browser and camera permission; manual ticket-code entry is also available.
+
+## Third-party attributions
+
+See [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) for project attributions and license notices.
 
 ## License
 
-No license file is currently included. All rights remain with the project author unless a license is added.
+No project license is currently included. All rights remain with the project author unless a license is added.
