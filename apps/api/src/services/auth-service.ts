@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { HttpError } from "../shared/http-error.js";
 
 export type AuthRole = "USER" | "ADMIN";
@@ -55,6 +56,19 @@ export class AuthService {
       throw new HttpError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
     }
     return { user: toPublicUser(user), token: this.tokens.issue(user.id) };
+  }
+
+  async findOrCreateGoogleUser(input: { email: string; name: string }): Promise<AuthSession> {
+    const email = input.email.trim().toLowerCase();
+    const existing = await this.users.findUserByEmail(email);
+    if (existing) {
+      return { user: toPublicUser(existing), token: this.tokens.issue(existing.id) };
+    }
+    const randomPassword = randomBytes(32).toString("hex");
+    const passwordHash = await this.passwords.hash(randomPassword);
+    const displayName = input.name.trim().slice(0, 120) || email.split("@")[0] || "TICKORA User";
+    const created = await this.users.createUser({ email, name: displayName, passwordHash });
+    return { user: toPublicUser(created), token: this.tokens.issue(created.id) };
   }
 }
 

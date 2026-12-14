@@ -9,6 +9,7 @@ const chatSchema = z.object({
   cityHint: z.string().max(100).optional(),
   latitude: z.number().finite().min(-90).max(90).optional(),
   longitude: z.number().finite().min(-180).max(180).optional(),
+  preferredProvider: z.enum(["auto", "groq", "gemini", "openrouter"]).default("auto"),
   stream: z.boolean().default(true),
 });
 

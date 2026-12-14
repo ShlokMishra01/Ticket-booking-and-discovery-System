@@ -75,6 +75,7 @@ export async function runTickoraGuide(params: {
   cityHint?: string;
   latitude?: number;
   longitude?: number;
+  preferredProvider?: "auto" | "groq" | "gemini" | "openrouter";
   router?: LLMRouter;
   onEvent?: (ev: GuideStreamEvent) => void;
 }) {
@@ -161,7 +162,11 @@ export async function runTickoraGuide(params: {
   ];
 
   for (let step = 0; step < 4; step += 1) {
-    const llmRes = await router.complete(taskType, messages, { temperature: 0.2, maxTokens: 1200 });
+    const llmRes = await router.complete(taskType, messages, {
+      temperature: 0.2,
+      maxTokens: 1200,
+      preferredProvider: params.preferredProvider,
+    });
     if (!llmRes) break;
 
     const maybeTool = tryParseToolCall(llmRes.content);

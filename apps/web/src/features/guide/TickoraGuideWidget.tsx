@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Bot, CalendarDays, MapPin, Mic, Send, Sparkles, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
-type GuideCard = {
+export type GuideCard = {
   id: string;
   code: string;
   name: string;
@@ -14,6 +14,9 @@ type GuideCard = {
   ticketPrice: string;
   priceKnown: boolean;
   isDemo: boolean;
+  posterUrl?: string | null;
+  externalUrl?: string | null;
+  ticketUrl?: string | null;
   matchReasons?: string[];
 };
 

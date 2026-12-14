@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
@@ -387,9 +388,10 @@ export function DiscoverPage() {
           </div>
         </div>
         <div className="discovery-hero-actions">
+          <Link className="button find-fun-hero-btn" to="/find-fun"><Sparkles size={16} /> Find Your Next Fun</Link>
           <Link className="button button-amber" to="/map"><MapIcon size={16} /> Explore full map</Link>
           <button className="button button-light" type="button" aria-expanded={finderOpen} onClick={() => setFinderOpen(!finderOpen)}>
-            <Sparkles size={16} /> Ask event finder
+            <Sparkles size={16} /> Quick Finder
           </button>
         </div>
       </section>
@@ -542,15 +544,24 @@ export function DiscoverPage() {
           </label>
         </div>
       )}
-      {(query || city || category || sourceType || maxPrice || minPrice || from || venue) && (
-        <div className="active-filter-chips" aria-label="Active filters">
-          {city && <button type="button" className="chip" onClick={() => selectCity("")}>City: {city} <X size={11} /></button>}
-          {category && <button type="button" className="chip" onClick={() => setCategory("")}>Category: {category} <X size={11} /></button>}
-          {maxPrice && <button type="button" className="chip" onClick={() => setMaxPrice("")}>Max ₹{maxPrice} <X size={11} /></button>}
-          {sourceType && <button type="button" className="chip" onClick={() => setSourceType("")}>Source: {sourceType} <X size={11} /></button>}
-          {query && <button type="button" className="chip" onClick={() => setQuery("")}>“{query}” <X size={11} /></button>}
-        </div>
-      )}
+      <AnimatePresence>
+        {(query || city || category || sourceType || maxPrice || minPrice || from || venue) && (
+          <motion.div
+            className="active-filter-chips"
+            aria-label="Active filters"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            {city && <motion.button layout type="button" className="chip" onClick={() => selectCity("")}>City: {city} <X size={11} /></motion.button>}
+            {category && <motion.button layout type="button" className="chip" onClick={() => setCategory("")}>Category: {category} <X size={11} /></motion.button>}
+            {maxPrice && <motion.button layout type="button" className="chip" onClick={() => setMaxPrice("")}>Max ₹{maxPrice} <X size={11} /></motion.button>}
+            {sourceType && <motion.button layout type="button" className="chip" onClick={() => setSourceType("")}>Source: {sourceType} <X size={11} /></motion.button>}
+            {query && <motion.button layout type="button" className="chip" onClick={() => setQuery("")}>“{query}” <X size={11} /></motion.button>}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="discover-controls">
         <div className="view-toggle" role="group" aria-label="Choose event view">

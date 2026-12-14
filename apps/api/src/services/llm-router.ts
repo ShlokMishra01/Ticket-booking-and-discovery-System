@@ -196,7 +196,10 @@ export class LLMRouter {
     }
   }
 
-  private routeOrder(task: LLMTaskType): string[] {
+  private routeOrder(task: LLMTaskType, preferredProvider?: string): string[] {
+    if (preferredProvider && preferredProvider !== "auto" && this.adapters.has(preferredProvider)) {
+      return [preferredProvider, ...Array.from(this.adapters.keys()).filter((k) => k !== preferredProvider)];
+    }
     if (env.LLM_PROVIDER && this.adapters.has(env.LLM_PROVIDER)) {
       return [env.LLM_PROVIDER, ...Array.from(this.adapters.keys()).filter((k) => k !== env.LLM_PROVIDER)];
     }
@@ -209,10 +212,10 @@ export class LLMRouter {
   async complete(
     task: LLMTaskType,
     messages: LLMMessage[],
-    opts?: { temperature?: number; maxTokens?: number },
+    opts?: { temperature?: number; maxTokens?: number; preferredProvider?: string },
   ): Promise<LLMResponse | null> {
     const now = Date.now();
-    const order = this.routeOrder(task);
+    const order = this.routeOrder(task, opts?.preferredProvider);
 
     for (const name of order) {
       const adapter = this.adapters.get(name);

@@ -4,7 +4,7 @@ import { bookTickets } from "../controllers/booking-controller.js";
 import { getEventSeatMap, holdEventSeats, releaseEventHolds } from "../controllers/seat-controller.js";
 import { getEventWaitlistStatus, joinEventWaitlist, leaveEventWaitlist } from "../controllers/waitlist-controller.js";
 import { listSavedEvents, relatedEvents, saveEvent, smartDiscoverEvents, unsaveEvent } from "../controllers/smart-discovery-controller.js";
-import { downloadEventIcs, getEventStats, getEventWeather, streamEvents, submitCommunityEvent } from "../controllers/features-controller.js";
+import { downloadEventIcs, getEventStats, getEventWeather, getSourcePreview, streamEvents, submitCommunityEvent } from "../controllers/features-controller.js";
 import { authenticate, optionalAuthenticate, requireAdmin } from "../middleware/authenticate.js";
 
 export const eventRoutes = Router();
@@ -28,6 +28,7 @@ eventRoutes.post("/:id/waitlist", authenticate, joinEventWaitlist);
 eventRoutes.delete("/:id/waitlist", authenticate, leaveEventWaitlist);
 eventRoutes.get("/:id/related", relatedEvents);
 eventRoutes.get("/:id/weather", getEventWeather);
+eventRoutes.get("/:id/source-preview", getSourcePreview);
 eventRoutes.get("/:id/ics", downloadEventIcs);
 eventRoutes.post("/:id/save", authenticate, saveEvent);
 eventRoutes.delete("/:id/save", authenticate, unsaveEvent);

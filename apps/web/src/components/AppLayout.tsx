@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarDays, Compass, Map, Menu, Moon, PlusCircle, Sun, Ticket, UserRound, X } from "lucide-react";
+import { CalendarDays, Compass, Map, Menu, Moon, PlusCircle, Sparkles, Sun, Ticket, UserRound, X } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../state/auth-context.js";
 import { TickoraGuideWidget } from "../features/guide/TickoraGuideWidget.js";
@@ -32,6 +32,7 @@ export function AppLayout() {
           </button>
           <nav className={`primary-nav ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
             <NavLink to="/" end className={({ isActive }) => isActive && !location.search ? "active" : ""} onClick={() => setMenuOpen(false)}><Compass size={14} /> Discover</NavLink>
+            <NavLink to="/find-fun" className={({ isActive }) => `find-fun-nav-btn ${isActive ? "active" : ""}`} onClick={() => setMenuOpen(false)}><Sparkles size={14} /> Find Your Next Fun</NavLink>
             <NavLink to="/map" className={navClass} onClick={() => setMenuOpen(false)}><Map size={14} /> Explore Map</NavLink>
             <NavLink to="/?weekend=1" end className={({ isActive }) => isActive && location.search.includes("weekend=1") ? "active" : ""} onClick={() => setMenuOpen(false)}><CalendarDays size={14} /> This Weekend</NavLink>
             <NavLink to="/submit" className={navClass} onClick={() => setMenuOpen(false)}><PlusCircle size={14} /> Submit Event</NavLink>
