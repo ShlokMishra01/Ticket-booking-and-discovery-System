@@ -38,6 +38,12 @@ export function AppLayout() {
             {session && <NavLink to="/my-tickets" className={navClass} onClick={() => setMenuOpen(false)}><Ticket size={14} /> My Tickets</NavLink>}
             {session && <NavLink to="/profile" className={navClass} onClick={() => setMenuOpen(false)}><UserRound size={14} /> Profile</NavLink>}
             {session?.user?.role === "ADMIN" && <NavLink to="/admin" className={navClass} onClick={() => setMenuOpen(false)}>Admin Studio</NavLink>}
+            {!session && (
+              <>
+                <NavLink to="/login" className="mobile-only-nav" onClick={() => setMenuOpen(false)}>Sign in</NavLink>
+                <NavLink to="/register" className="mobile-only-nav" onClick={() => setMenuOpen(false)}>Create account</NavLink>
+              </>
+            )}
           </nav>
           <div className="header-actions">
             <button type="button" className="icon-button" aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleDark}>

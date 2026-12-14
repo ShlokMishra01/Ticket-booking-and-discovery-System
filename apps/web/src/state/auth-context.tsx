@@ -51,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(next) {
       sessionStorage.setItem("tickora-user", JSON.stringify(next.user));
       setCurrentSession(next);
+      setReady(true);
     },
     signOut() {
       sessionStorage.removeItem("tickora-user");

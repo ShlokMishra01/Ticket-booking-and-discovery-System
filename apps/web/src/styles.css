@@ -38,6 +38,7 @@ h1, h2, h3, .brand-word { font-family: Manrope, "DM Sans", sans-serif; }
 .primary-nav a { color: #717c88; font-size: 13px; font-weight: 600; transition: color .18s ease; }
 .primary-nav a:hover, .primary-nav a.active { color: var(--navy); }
 .header-actions { display: flex; align-items: center; gap: 10px; }
+.mobile-only-nav { display: none; }
 .avatar-button { width: 37px; height: 37px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #deded9; color: var(--navy); background: #fff; font-weight: 700; }
 .mobile-menu { display: none; border: 0; background: none; color: var(--navy); padding: 8px; }
 .main-content { flex: 1; width: min(1440px, 100%); margin: 0 auto; padding: 28px 34px 52px; }
@@ -290,6 +291,7 @@ h1, h2, h3, .brand-word { font-family: Manrope, "DM Sans", sans-serif; }
   .primary-nav { position: absolute; top: 65px; left: 0; right: 0; display: none; padding: 12px 17px 17px; align-items: stretch; flex-direction: column; gap: 0; border-bottom: 1px solid var(--line); background: var(--paper); box-shadow: 0 12px 18px rgba(20,32,44,.07); }
   .primary-nav.open { display: flex; }
   .primary-nav a { padding: 11px 4px; border-bottom: 1px solid #efeee9; }
+  .mobile-only-nav { display: flex; }
   .header-actions { margin-left: 0; }
   .header-actions .button { display: none; }
   .main-content { padding: 23px 15px 38px; }

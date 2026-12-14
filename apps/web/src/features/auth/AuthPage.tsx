@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { ArrowRight, LockKeyhole, MapPinned, Ticket } from "lucide-react";
@@ -29,8 +29,19 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const loginForm = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
   const registerForm = useForm<RegisterInput>({ resolver: zodResolver(registerSchema) });
 
-  if (!ready) return <div className="empty-state" role="status">Checking your session…</div>;
+  useEffect(() => {
+    setFormError("");
+    loginForm.clearErrors();
+    registerForm.clearErrors();
+  }, [mode]);
+
+  if (session && !ready) return <div className="empty-state" role="status">Checking your session…</div>;
   if (session) return <Navigate to={nextPath} replace />;
+
+  function onInvalid(errors: FieldErrors<LoginInput | RegisterInput>) {
+    const firstMessage = Object.values(errors).find((e) => e?.message)?.message;
+    setFormError(typeof firstMessage === "string" ? firstMessage : "Please check the highlighted fields below.");
+  }
 
   async function onLogin(input: LoginInput) {
     setFormError("");
@@ -69,14 +80,14 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         <p>{isRegister ? "A few details and you’re ready to explore." : "Pick up where your next plan begins."}</p>
         {formError && <p className="form-alert" role="alert">{formError}</p>}
         {isRegister ? (
-          <form className="form-stack" onSubmit={registerForm.handleSubmit(onRegister)} noValidate>
+          <form className="form-stack" onSubmit={registerForm.handleSubmit(onRegister, onInvalid)} noValidate>
             <div className="form-field"><label htmlFor="register-name">Your name</label><input id="register-name" autoComplete="name" {...registerForm.register("name")} />{registerForm.formState.errors.name && <p className="field-error">{registerForm.formState.errors.name.message}</p>}</div>
             <div className="form-field"><label htmlFor="register-email">Email address</label><input id="register-email" type="email" autoComplete="email" {...registerForm.register("email")} />{registerForm.formState.errors.email && <p className="field-error">{registerForm.formState.errors.email.message}</p>}</div>
             <div className="form-field"><label htmlFor="register-password">Password</label><input id="register-password" type="password" autoComplete="new-password" {...registerForm.register("password")} /><small className="muted">At least 12 characters</small>{registerForm.formState.errors.password && <p className="field-error">{registerForm.formState.errors.password.message}</p>}</div>
             <button className="button button-amber button-full" type="submit" disabled={registerForm.formState.isSubmitting}>{registerForm.formState.isSubmitting ? "Creating account…" : <>Create account <ArrowRight size={15} /></>}</button>
           </form>
         ) : (
-          <form className="form-stack" onSubmit={loginForm.handleSubmit(onLogin)} noValidate>
+          <form className="form-stack" onSubmit={loginForm.handleSubmit(onLogin, onInvalid)} noValidate>
             <div className="form-field"><label htmlFor="login-email">Email address</label><input id="login-email" type="email" autoComplete="email" {...loginForm.register("email")} />{loginForm.formState.errors.email && <p className="field-error">{loginForm.formState.errors.email.message}</p>}</div>
             <div className="form-field"><label htmlFor="login-password">Password</label><input id="login-password" type="password" autoComplete="current-password" {...loginForm.register("password")} />{loginForm.formState.errors.password && <p className="field-error">{loginForm.formState.errors.password.message}</p>}</div>
             <button className="button button-primary button-full" type="submit" disabled={loginForm.formState.isSubmitting}>{loginForm.formState.isSubmitting ? "Signing in…" : <>Sign in <ArrowRight size={15} /></>}</button>
