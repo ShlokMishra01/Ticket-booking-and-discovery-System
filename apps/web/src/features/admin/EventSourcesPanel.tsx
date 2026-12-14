@@ -8,7 +8,7 @@ export function EventSourcesPanel({ onNotify }: { onNotify: (message: string) =>
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
-  const [kind, setKind] = useState<"HTML_JSONLD" | "ICS" | "RSS" | "API_JSON">("HTML_JSONLD");
+  const [kind, setKind] = useState<EventSourceItem["kind"]>("HTML_JSONLD");
   const [url, setUrl] = useState("");
   const [defaultCity, setDefaultCity] = useState("Bengaluru");
 
@@ -89,6 +89,8 @@ export function EventSourcesPanel({ onNotify }: { onNotify: (message: string) =>
               <option value="ICS">iCalendar (.ics)</option>
               <option value="RSS">RSS / Atom feed</option>
               <option value="API_JSON">JSON API</option>
+              <option value="TICKETMASTER">Ticketmaster Discovery (env key)</option>
+              <option value="WIKIDATA">Wikidata Festivals (SPARQL)</option>
             </select>
           </label>
         </div>
@@ -117,7 +119,9 @@ export function EventSourcesPanel({ onNotify }: { onNotify: (message: string) =>
             <h3>{source.name}</h3>
             <p>{source.kind} · {source.url}</p>
             <small>
-              {source.lastSyncStatus ?? "Never synced"} · {source._count?.events ?? 0} indexed events
+              {source.lastSyncStatus ?? "Never synced"} · {source._count?.events ?? 0} indexed ·{" "}
+              {source.consecutiveFailures ? `${source.consecutiveFailures} failures` : "Healthy"} ·{" "}
+              {source.lastSyncedAt ? `Next run ~${new Date(new Date(source.lastSyncedAt).getTime() + 30 * 60_000).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : "Pending boot sync"}
             </small>
           </div>
           <div className="admin-row-actions">

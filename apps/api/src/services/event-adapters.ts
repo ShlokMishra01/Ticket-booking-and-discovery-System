@@ -93,3 +93,76 @@ export async function fetchTicketmasterIndiaEvents(city?: string): Promise<Norma
   }
   return results;
 }
+
+/**
+ * Queries Wikidata's free public SPARQL endpoint for major Indian cultural festivals
+ * with verified dates and coordinates.
+ */
+export async function fetchWikidataIndianFestivals(): Promise<NormalizedExternalEvent[]> {
+  const sparql = `
+    SELECT ?item ?itemLabel ?date ?lat ?lon WHERE {
+      ?item wdt:P31/wdt:P279* wd:Q132241 ;
+            wdt:P17 wd:Q668 .
+      OPTIONAL { ?item wdt:P585 ?date . }
+      OPTIONAL {
+        ?item wdt:P625 ?coord .
+        BIND(geof:latitude(?coord) AS ?lat)
+        BIND(geof:longitude(?coord) AS ?lon)
+      }
+      SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+    } LIMIT 15
+  `;
+  try {
+    const res = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`, {
+      headers: { "User-Agent": "TICKORA-EventDiscovery/1.1 (+https://tickora.local)", Accept: "application/sparql-results+json" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      results?: { bindings?: Array<Record<string, { value?: string }>> };
+    };
+    const now = new Date();
+    const out: NormalizedExternalEvent[] = [];
+    for (const row of json.results?.bindings ?? []) {
+      const name = row.itemLabel?.value?.trim();
+      const rawDate = row.date?.value;
+      const uri = row.item?.value;
+      if (!name || !rawDate || !uri) continue;
+      const startsAt = new Date(rawDate);
+      if (Number.isNaN(startsAt.getTime()) || startsAt <= now) continue;
+      const lat = Number(row.lat?.value);
+      const lon = Number(row.lon?.value);
+      const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
+
+      out.push({
+        externalId: `wd-${uri.split("/").pop()}`,
+        externalUrl: uri,
+        ticketUrl: null,
+        locality: "India",
+        externalPriceMax: null,
+        ticketOptions: null,
+        seatingPreviewLayout: VenueLayoutType.GENERAL_ADMISSION,
+        name: name.slice(0, 180),
+        description: `Indian cultural festival indexed from Wikidata (${uri}).`,
+        category: "festival",
+        venueName: "Across India",
+        venueAddress: "India",
+        city: "India",
+        country: "India",
+        timezone: "Asia/Kolkata",
+        latitude: hasCoords ? lat : 20.5937,
+        longitude: hasCoords ? lon : 78.9629,
+        hasVerifiedCoordinates: hasCoords,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 8 * 60 * 60 * 1000),
+        ticketPrice: 0,
+        priceKnown: false,
+        imageUrl: null,
+        organizerName: "Wikidata Cultural Index",
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}

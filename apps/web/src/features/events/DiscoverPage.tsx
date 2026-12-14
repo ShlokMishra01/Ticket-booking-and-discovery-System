@@ -77,6 +77,9 @@ export function DiscoverPage() {
   const [to, setTo] = useState("");
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [selected, setSelected] = useState<EventSummary | null>(null);
+  const [hoveredCode, setHoveredCode] = useState<string | undefined>(undefined);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [lang, setLang] = useState<"en" | "hi">("en");
   const [bookingEvent, setBookingEvent] = useState<EventSummary | null>(null);
   const [focus, setFocus] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationMessage, setLocationMessage] = useState("");
@@ -334,28 +337,43 @@ export function DiscoverPage() {
       )}
 
       <section className="discovery-hero" aria-label="TICKORA event discovery">
+        {featuredExternal.length > 0 && (
+          <div className="hero-poster-collage" aria-hidden="true">
+            {featuredExternal.slice(0, 4).map((ev) => (
+              <img key={ev.id} src={`/api/media/poster/${encodeURIComponent(ev.id)}?w=400`} alt="" loading="lazy" />
+            ))}
+          </div>
+        )}
         <div className="discovery-hero-copy">
           <div className="hero-badge-row">
-            <span className="eyebrow">Live across India</span>
+            <span className="eyebrow">{lang === "hi" ? "भारत भर में लाइव" : "Live across India"}</span>
             <span className="hero-stat-pill">
               <Compass size={12} />{" "}
               {eventsQuery.isSuccess ? `${resultTotal} upcoming ${resultTotal === 1 ? "event" : "events"}` : "Upcoming events"}
             </span>
+            <button
+              type="button"
+              className="hero-stat-pill"
+              aria-label="Toggle English or Hindi labels"
+              onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))}
+            >
+              {lang === "en" ? "EN / हिं" : "हिं / EN"}
+            </button>
           </div>
-          <h1>{isWeekend ? "Your weekend, mapped." : "Find your next story."}</h1>
+          <h1>{isWeekend ? (lang === "hi" ? "आपका सप्ताहांत, मैप पर।" : "Your weekend, mapped.") : (lang === "hi" ? "अपनी अगली कहानी खोजें।" : "Find your next story.")}</h1>
           <p>
             Discover real upcoming talks, concerts, theatre, and tech meetups across 13 Indian cities—or test interactive
             seat selection and QR ticketing on labeled demo venues.
           </p>
           <div className="hero-quick-tabs" role="group" aria-label="Quick discovery views">
             <button type="button" className={`hero-tab ${!sourceType && !isWeekend && !from ? "active" : ""}`} onClick={clearAllFilters}>
-              All upcoming
+              {lang === "hi" ? "सभी आगामी" : "All upcoming"}
             </button>
             <button type="button" className={`hero-tab ${from && from === to ? "active" : ""}`} onClick={applyTodayFilter}>
-              Today
+              {lang === "hi" ? "आज" : "Today"}
             </button>
             <button type="button" className={`hero-tab ${isWeekend ? "active" : ""}`} onClick={() => { setFrom(""); setTo(""); setSearchParams({ weekend: "1" }); }}>
-              This weekend
+              {lang === "hi" ? "इस सप्ताहांत" : "This weekend"}
             </button>
             <button type="button" className={`hero-tab ${sourceType === "EXTERNAL" ? "active" : ""}`} onClick={() => setSourceType(sourceType === "EXTERNAL" ? "" : "EXTERNAL")}>
               Real external feeds
@@ -496,27 +514,43 @@ export function DiscoverPage() {
 
       <form className="filter-bar" onSubmit={(event) => event.preventDefault()} aria-label="Search event filters">
         <label className="filter-field"><Search size={16} /><span className="sr-only">Search by event name</span><input placeholder="Event, artist or experience" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <label className="filter-field"><MapIcon size={15} /><span className="sr-only">Search by venue</span><input placeholder="Venue" value={venue} onChange={(event) => setVenue(event.target.value)} /></label>
         <label className="filter-field"><LocateFixed size={15} /><span className="sr-only">Select city</span><input placeholder="City" value={city} onChange={(event) => { const value = event.target.value; setCity(value); const point = cityCoordinates[value.trim().toLowerCase()]; if (point) setFocus(point); }} /></label>
         <label className="filter-field"><SlidersHorizontal size={15} /><span className="sr-only">Filter by category</span><input aria-label="Category" list="event-categories" placeholder="Category" value={category} onChange={(event) => setCategory(event.target.value)} /><datalist id="event-categories"><option value="concert" /><option value="conference" /><option value="cultural" /><option value="exhibition" /><option value="sports" /><option value="theatre" /><option value="comedy" /><option value="film" /><option value="festival" /></datalist></label>
         <label className="filter-field"><Ticket size={15} /><span className="sr-only">Maximum price</span><input inputMode="decimal" type="number" min="0" placeholder="Max ₹" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} /></label>
-        <button className="button button-primary" type="button" onClick={chooseLocation}><LocateFixed size={15} /> My location</button>
+        <button className="button button-quiet button-compact" type="button" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen((v) => !v)}>
+          <SlidersHorizontal size={14} /> Advanced
+        </button>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button className="button button-primary" type="button" onClick={chooseLocation}><LocateFixed size={15} /> My location</button>
+          <button className="button button-quiet button-compact" type="button" onClick={clearAllFilters}><X size={14} /> Clear filters</button>
+        </div>
       </form>
-      <div className="filter-bar secondary-filters">
-        <label className="filter-field"><CalendarDays size={15} /><span className="sr-only">From date</span><input type="date" aria-label="From date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label className="filter-field"><CalendarDays size={15} /><span className="sr-only">To date</span><input type="date" aria-label="To date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
-        <label className="filter-field"><Ticket size={15} /><span className="sr-only">Minimum price</span><input inputMode="decimal" type="number" min="0" placeholder="Min ₹" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} /></label>
-        <label className="filter-field">
-          <span className="sr-only">Event source</span>
-          <select aria-label="Event source" value={sourceType} onChange={(event) => setSourceType(event.target.value as "" | "DEMO" | "EXTERNAL" | "INTERNAL")}>
-            <option value="">All sources</option>
-            <option value="EXTERNAL">Real external feeds</option>
-            <option value="DEMO">Demo bookable</option>
-            <option value="INTERNAL">TICKORA internal</option>
-          </select>
-        </label>
-        <button className="button button-quiet button-compact" type="button" onClick={clearAllFilters}><X size={14} /> Clear filters</button>
-      </div>
+      {advancedOpen && (
+        <div className="filter-bar secondary-filters" role="region" aria-label="Advanced filters">
+          <label className="filter-field"><MapIcon size={15} /><span className="sr-only">Search by venue</span><input placeholder="Venue" value={venue} onChange={(event) => setVenue(event.target.value)} /></label>
+          <label className="filter-field"><CalendarDays size={15} /><span className="sr-only">From date</span><input type="date" aria-label="From date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+          <label className="filter-field"><CalendarDays size={15} /><span className="sr-only">To date</span><input type="date" aria-label="To date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+          <label className="filter-field"><Ticket size={15} /><span className="sr-only">Minimum price</span><input inputMode="decimal" type="number" min="0" placeholder="Min ₹" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} /></label>
+          <label className="filter-field">
+            <span className="sr-only">Event source</span>
+            <select aria-label="Event source" value={sourceType} onChange={(event) => setSourceType(event.target.value as "" | "DEMO" | "EXTERNAL" | "INTERNAL")}>
+              <option value="">All sources</option>
+              <option value="EXTERNAL">Real external feeds</option>
+              <option value="DEMO">Demo bookable</option>
+              <option value="INTERNAL">TICKORA internal</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {(query || city || category || sourceType || maxPrice || minPrice || from || venue) && (
+        <div className="active-filter-chips" aria-label="Active filters">
+          {city && <button type="button" className="chip" onClick={() => selectCity("")}>City: {city} <X size={11} /></button>}
+          {category && <button type="button" className="chip" onClick={() => setCategory("")}>Category: {category} <X size={11} /></button>}
+          {maxPrice && <button type="button" className="chip" onClick={() => setMaxPrice("")}>Max ₹{maxPrice} <X size={11} /></button>}
+          {sourceType && <button type="button" className="chip" onClick={() => setSourceType("")}>Source: {sourceType} <X size={11} /></button>}
+          {query && <button type="button" className="chip" onClick={() => setQuery("")}>“{query}” <X size={11} /></button>}
+        </div>
+      )}
 
       <div className="discover-controls">
         <div className="view-toggle" role="group" aria-label="Choose event view">
@@ -552,8 +586,10 @@ export function DiscoverPage() {
                     key={event.id}
                     event={event}
                     selected={selected?.code === event.code}
+                    hovered={hoveredCode === event.code}
                     saved={savedIds.includes(event.id)}
                     compared={compareList.some((c) => c.id === event.id)}
+                    onHover={setHoveredCode}
                     onToggleSave={toggleSave}
                     onToggleCompare={toggleCompare}
                     onSelect={setSelected}
@@ -607,7 +643,16 @@ export function DiscoverPage() {
         {view !== "list" && (
           <div className="map-panel">
             <Suspense fallback={<div className="map-loading" role="status">Loading map…</div>}>
-              <MapView events={events} selectedCode={selected?.code} focus={focus} onSelect={setSelected} onBoundsChange={onBoundsChange} />
+              <MapView
+                events={events}
+                selectedCode={selected?.code}
+                hoveredCode={hoveredCode}
+                activeCity={city}
+                focus={focus}
+                onSelect={setSelected}
+                onHover={setHoveredCode}
+                onBoundsChange={onBoundsChange}
+              />
             </Suspense>
             <div className="map-overlay-top">
               <span className="map-label"><MapIcon size={14} /> Explore events</span>
@@ -629,8 +674,21 @@ export function DiscoverPage() {
                 <p>{selected.venueName} · {formatDate(selected.startsAt, selected.timezone)}</p>
                 <div className="map-popup-actions">
                   <Link className="button button-quiet button-compact" to={`/events/${encodeURIComponent(selected.code)}`}>
-                    Event details
+                    Details
                   </Link>
+                  {selected.hasVerifiedCoordinates !== false && (
+                    <a
+                      className="button button-quiet button-compact"
+                      href={`https://www.openstreetmap.org/directions?to=${selected.latitude},${selected.longitude}`}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      Directions
+                    </a>
+                  )}
+                  <button type="button" className="button button-quiet button-compact" onClick={() => toggleSave(selected)}>
+                    {savedIds.includes(selected.id) ? "Saved" : "Save"}
+                  </button>
                   <button
                     className="button button-primary button-compact"
                     type="button"
@@ -643,7 +701,7 @@ export function DiscoverPage() {
                         ? "Preview & Book"
                         : selected.availableSeats < 1
                           ? "Sold out"
-                          : "Book tickets"}
+                          : "Book"}
                   </button>
                 </div>
               </div>

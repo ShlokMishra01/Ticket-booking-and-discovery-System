@@ -7,8 +7,10 @@ import type { EventSummary } from "../../types/event.js";
 type EventCardProps = {
   event: EventSummary;
   selected?: boolean;
+  hovered?: boolean;
   saved?: boolean;
   compared?: boolean;
+  onHover?: (code: string | undefined) => void;
   onToggleSave?: (event: EventSummary) => void;
   onToggleCompare?: (event: EventSummary) => void;
   onSelect: (event: EventSummary) => void;
@@ -18,8 +20,10 @@ type EventCardProps = {
 export function EventCard({
   event,
   selected = false,
+  hovered = false,
   saved = false,
   compared = false,
+  onHover,
   onToggleSave,
   onToggleCompare,
   onSelect,
@@ -35,7 +39,11 @@ export function EventCard({
   const hasPreviewMap = isExternal && Boolean(event.seatingPreviewLayout && event.seatingPreviewLayout !== "GENERAL_ADMISSION");
 
   return (
-    <article className={`event-card group ${selected ? "is-selected" : ""}`}>
+    <article
+      className={`event-card group ${selected || hovered ? "is-selected" : ""}`}
+      onMouseEnter={() => onHover?.(event.code)}
+      onMouseLeave={() => onHover?.(undefined)}
+    >
       <button
         className="event-art"
         type="button"
@@ -63,7 +71,10 @@ export function EventCard({
         <Link className="event-card-title" to={`/events/${encodeURIComponent(event.code)}`}>
           {event.name}<ArrowUpRight size={16} aria-hidden="true" />
         </Link>
-        <p className="event-card-venue"><MapPin size={14} /> {event.venueName} · {event.locality ?? event.city}</p>
+        <p className="event-card-venue">
+          <MapPin size={14} /> {event.venueName} · {event.locality ?? event.city}
+          {event.hasVerifiedCoordinates === false && <span className="approx-badge">Location approx.</span>}
+        </p>
         {event.matchReasons && event.matchReasons.length > 0 && (
           <div className="match-reasons-row">
             {event.matchReasons.map((reason) => (

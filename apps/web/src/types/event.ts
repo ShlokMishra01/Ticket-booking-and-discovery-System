@@ -88,7 +88,7 @@ export type EventSourceItem = {
   id: string;
   name: string;
   slug: string;
-  kind: "ICS" | "RSS" | "HTML_JSONLD" | "API_JSON";
+  kind: "ICS" | "RSS" | "HTML_JSONLD" | "API_JSON" | "TICKETMASTER" | "EVENTBRITE" | "WIKIDATA";
   url: string;
   defaultCity: string | null;
   defaultCountry: string | null;
@@ -96,6 +96,7 @@ export type EventSourceItem = {
   lastSyncedAt: string | null;
   lastSyncStatus: string | null;
   lastSyncCount: number;
+  consecutiveFailures?: number;
   _count?: { events: number };
 };
 

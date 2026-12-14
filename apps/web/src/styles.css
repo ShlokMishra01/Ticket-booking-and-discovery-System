@@ -1236,3 +1236,123 @@ html.dark-theme .event-card, html.dark-theme .featured-card, html.dark-theme .fi
   color: #e6edf5;
 }
 html.dark-theme .event-card-title, html.dark-theme .featured-title, html.dark-theme .section-header-row h2 { color: #f1f5f9; }
+
+
+/* Hero Poster Collage, Filter Chips, Map Controls, Poster Markers & Mobile Bottom Sheet */
+.hero-poster-collage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  opacity: 0.14;
+  pointer-events: none;
+  transform: scale(1.04);
+}
+
+.hero-poster-collage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(1.1);
+}
+
+.active-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: -6px 0 14px;
+}
+
+.active-filter-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #df8846;
+  background: #fff6ec;
+  color: #7c440f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.approx-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef2f5;
+  color: #5b6978;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.map-theme-toggle {
+  position: absolute;
+  z-index: 2;
+  top: 58px;
+  right: 14px;
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e0e2dd;
+  border-radius: 10px;
+  color: #334459;
+  background: #fff;
+  box-shadow: 0 5px 16px rgba(21, 34, 46, 0.08);
+}
+
+.map-search-area {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid #dfe2dc;
+  border-radius: 999px;
+  background: #101b2b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 8px 22px rgba(16, 27, 43, 0.22);
+}
+
+.map-poster-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid #e5dccf;
+  background: #fff;
+  color: #101b2b;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(16, 27, 43, 0.18);
+}
+
+.map-poster-marker img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+@media (max-width: 820px) {
+  .explore-layout {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .explore-layout .event-results {
+    border-radius: 20px 20px 12px 12px;
+    background: var(--paper);
+    padding: 12px;
+    box-shadow: 0 -8px 24px rgba(16, 27, 43, 0.08);
+    max-height: 460px;
+  }
+}

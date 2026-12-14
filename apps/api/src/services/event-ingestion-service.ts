@@ -4,7 +4,7 @@ import * as cheerio from "cheerio";
 import { prisma } from "../db/prisma.js";
 import { apiCache } from "../lib/cache.js";
 import { eventStreamEmitter } from "../controllers/features-controller.js";
-import { computeEventFingerprint } from "./event-adapters.js";
+import { computeEventFingerprint, fetchTicketmasterIndiaEvents, fetchWikidataIndianFestivals } from "./event-adapters.js";
 import { syncEventEmbeddings } from "./embedding-service.js";
 import { HttpError } from "../shared/http-error.js";
 
@@ -467,6 +467,32 @@ export async function ingestNormalizedEvents(sourceId: string, normalized: Norma
     const code = `EXT-${createHash("sha256").update(`${sourceId}:${item.externalId}`).digest("hex").slice(0, 12).toUpperCase()}`;
     const fingerprint = computeEventFingerprint(item.name, item.startsAt, item.venueName || item.city);
     const nextStatus = item.isCancelled ? EventStatus.CANCELLED : EventStatus.PUBLISHED;
+
+    // Cross-source fingerprint dedupe: merge richest fields & keep all source attributions
+    const fpMatch = await prisma.event.findFirst({
+      where: { fingerprint, sourceId: { not: sourceId } },
+      select: { id: true, imageUrl: true, description: true, sourceAttributions: true },
+    });
+    if (fpMatch) {
+      const prevAttrs = Array.isArray(fpMatch.sourceAttributions) ? (fpMatch.sourceAttributions as Array<Record<string, unknown>>) : [];
+      const nextAttrs = [
+        ...prevAttrs.filter((a) => a.sourceId !== sourceId),
+        { sourceId, externalUrl: item.externalUrl, organizerName: item.organizerName, lastVerifiedAt: now.toISOString() },
+      ];
+      await prisma.event.update({
+        where: { id: fpMatch.id },
+        data: {
+          imageUrl: fpMatch.imageUrl ?? item.imageUrl ?? null,
+          posterUrl: fpMatch.imageUrl ?? item.imageUrl ?? null,
+          description: item.description.length > fpMatch.description.length ? item.description : fpMatch.description,
+          sourceAttributions: nextAttrs as Prisma.InputJsonValue,
+          lastSeenAt: now,
+          lastVerifiedAt: now,
+        },
+      });
+      imported += 1;
+      continue;
+    }
     const saved = await prisma.event.upsert({
       where: { sourceId_externalId: { sourceId, externalId: item.externalId } },
       create: {
@@ -577,6 +603,15 @@ export async function syncEventSource(sourceId: string) {
     const source = await prisma.eventSource.findUnique({ where: { id: sourceId } });
     if (!source) throw new HttpError(404, "SOURCE_NOT_FOUND", "Event source could not be found.");
     if (!source.enabled) throw new HttpError(409, "SOURCE_DISABLED", "This event source is disabled.");
+
+    if (source.kind === EventSourceKind.TICKETMASTER) {
+      const normalized = await fetchTicketmasterIndiaEvents(source.defaultCity ?? undefined);
+      return ingestNormalizedEvents(source.id, normalized);
+    }
+    if (source.kind === EventSourceKind.WIKIDATA) {
+      const normalized = await fetchWikidataIndianFestivals();
+      return ingestNormalizedEvents(source.id, normalized);
+    }
 
     const url = assertSafeSourceUrl(source.url);
     const controller = new AbortController();
